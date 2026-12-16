@@ -40,30 +40,15 @@ function esc(s) {
 }
 
 function gold3dText(txt, x, y, size, rot) {
-  let out = `<g transform="rotate(${rot} ${x} ${y})" direction="rtl" text-anchor="middle">`;
-  for (let i = 11; i >= 1; i--) {
-    const col = i > 6 ? '#3a2803' : (i > 3 ? '#6b4d0a' : '#9b7417');
-    out += `<text x="${x + i * 1.1}" y="${y + i * 1.6}" font-family="Amiri" font-size="${size}" fill="${col}" direction="rtl" text-anchor="middle">${esc(txt)}</text>`;
+  const safe = esc(txt);
+  let out = `<g transform="rotate(${rot} ${x} ${y})">`;
+  for (let i = 10; i >= 1; i--) {
+    const col = i > 5 ? '#3a2803' : (i > 3 ? '#6b4d0a' : '#9b7417');
+    out += `<text x="${x + i * 1.1}" y="${y + i * 1.6}" font-family="Amiri" font-size="${size}" fill="${col}" text-anchor="middle" direction="rtl">${safe}</text>`;
   }
-  out += `<text x="${x}" y="${y}" font-family="Amiri" font-size="${size}" fill="url(#goldGrad)" stroke="#FFF8D9" stroke-width="1.6" direction="rtl" text-anchor="middle">${esc(txt)}</text>`;
+  out += `<text x="${x}" y="${y}" font-family="Amiri" font-size="${size}" fill="url(#goldGrad)" stroke="#FFF8D9" stroke-width="1.6" text-anchor="middle" direction="rtl">${safe}</text>`;
   out += `</g>`;
   return out;
-}
-
-function wrapLines(txt, maxChars) {
-  const words = String(txt || '').split(/\s+/);
-  const lines = [];
-  let cur = '';
-  for (const w of words) {
-    if ((cur + ' ' + w).trim().length > maxChars && cur) {
-      lines.push(cur.trim());
-      cur = w;
-    } else {
-      cur = (cur + ' ' + w).trim();
-    }
-  }
-  if (cur) lines.push(cur);
-  return lines;
 }
 
 function corner(cx, cy, sx, sy) {
@@ -79,26 +64,14 @@ module.exports = async (req, res) => {
   const q = u.searchParams;
   const base = 'https://afaq-test.vercel.app';
 
-  if (q.get('debug')) {
-    try {
-      const fp = await ensureFont();
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.status(200).send(JSON.stringify({ ok: true, fontPath: fp, size: fs.statSync(fp).size }));
-    } catch (e) {
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.status(500).send(JSON.stringify({ ok: false, error: e.message }));
-    }
-    return;
-  }
-
   const name = (q.get('name') || '').trim().slice(0, 40);
   const kind = q.get('kind') || 'gift';
   const title = q.get('title') || (kind === 'gift' ? 'إهداء محبة في الله' : 'أكرمني الله أن أذكره');
   const main = q.get('main') || (kind === 'gift' ? `إلى: ${name || 'من تحب'}` : `${name ? name + ' — ' : ''}أتممت ${q.get('n') || '1000'} تسبيحة`);
-  const sub = q.get('sub') || (kind === 'gift' ? 'ربنا يحفظه ويبارك فيه' : 'صدقة جارية — ﴿فَذْكُرُونِي أَذْكُرْكُمْ﴾');
+  const sub = q.get('sub') || (kind === 'gift' ? 'ربنا يحفظه ويبارك فيه' : 'صدقة جارية — ﴿فَاذْكُرُونِي أَذْكُرْكُمْ﴾');
 
   if (!q.get('img')) {
-    const params = new URLSearchParams({ img: '1', kind, name, title, main, sub, v: '9' });
+    const params = new URLSearchParams({ img: '1', kind, name, title, main, sub, v: '20' });
     const imgUrl = `${base}/api/card?${params}`;
     const self = `${base}/api/card?${new URLSearchParams({ kind, name, title, main, sub })}`;
     const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -131,26 +104,21 @@ module.exports = async (req, res) => {
       }
     } catch (e) {}
 
-    let mainSize = 104;
-    if (main.length > 16) mainSize = 86;
-    if (main.length > 24) mainSize = 70;
-    if (main.length > 34) mainSize = 56;
-    if (main.length > 46) mainSize = 46;
-
-    const subLines = wrapLines(sub, 26).slice(0, 3);
-    const subSvg = subLines.map((ln, i) =>
-      `<text x="540" y="${870 + i * 68}" font-family="Amiri" font-size="48" fill="#FFF8E3" direction="rtl" text-anchor="middle">${esc(ln)}</text>`
-    ).join('');
+    let mainSize = 96;
+    if (main.length > 12) mainSize = 80;
+    if (main.length > 18) mainSize = 66;
+    if (main.length > 26) mainSize = 54;
+    if (main.length > 34) mainSize = 44;
 
     const logoNode = logoUri
-      ? `<image href="${logoUri}" x="458" y="93" width="164" height="164" clip-path="url(#logoClip)" preserveAspectRatio="xMidYMid slice"/>`
+      ? `<g clip-path="url(#logoClip)"><image xlink:href="${logoUri}" x="458" y="93" width="164" height="164" preserveAspectRatio="xMidYMid slice"/></g>`
       : `<text x="540" y="195" font-family="Amiri" font-size="52" fill="#F6E0A4" text-anchor="middle">آفاق</text>`;
 
     const circles = [140, 250, 360, 470, 580, 690].map(r =>
       `<circle cx="540" cy="605" r="${r}" fill="none" stroke="rgba(212,175,55,0.07)" stroke-width="3"/>`
     ).join('');
 
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1440" viewBox="0 0 1080 1440">
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1440" viewBox="0 0 1080 1440">
 <defs>
   <radialGradient id="bgGrad" cx="50%" cy="32%" r="75%">
     <stop offset="0%" stop-color="#115240"/>
@@ -173,18 +141,19 @@ ${corner(84, 84, 1, 1)}
 ${corner(996, 84, -1, 1)}
 ${corner(84, 1356, 1, -1)}
 ${corner(996, 1356, -1, -1)}
-<circle cx="540" cy="175" r="82" fill="#041A14" stroke="#D4AF37" stroke-width="6"/>
+<circle cx="540" cy="175" r="82" fill="#041A14"/>
 ${logoNode}
+<circle cx="540" cy="175" r="82" fill="none" stroke="#D4AF37" stroke-width="6"/>
 ${gold3dText('آفاق السيرة', 540, 310, 68, 0)}
-<text x="540" y="400" font-family="Amiri" font-size="46" fill="#F6E0A4" direction="rtl" text-anchor="middle">${esc(title)}</text>
+<text x="540" y="400" font-family="Amiri" font-size="46" fill="#F6E0A4" text-anchor="middle" direction="rtl">${esc(title)}</text>
 <line x1="320" y1="445" x2="760" y2="445" stroke="#C59B27" stroke-width="4"/>
 <circle cx="540" cy="445" r="8" fill="#F6E0A4"/>
 ${gold3dText(main, 540, 650, mainSize, -3)}
-${subSvg}
+<text x="540" y="870" font-family="Amiri" font-size="48" fill="#FFF8E3" text-anchor="middle" direction="rtl">${esc(sub)}</text>
 <rect x="110" y="1110" width="860" height="220" rx="26" fill="rgba(4,23,18,0.88)" stroke="#D4AF37" stroke-width="4"/>
-<text x="540" y="1170" font-family="Amiri" font-size="36" fill="#F6E0A4" direction="rtl" text-anchor="middle">✦ تطبيق آفاق السيرة • صدقة جارية ✦</text>
-<text x="540" y="1232" font-family="Amiri" font-size="30" fill="#FFF8E0" direction="rtl" text-anchor="middle">حمّل التطبيق: afaq-test.vercel.app</text>
-<text x="540" y="1290" font-family="Amiri" font-size="24" fill="rgba(185,212,201,0.9)" direction="rtl" text-anchor="middle">تطوير: Ahmed Abohany</text>
+<text x="540" y="1170" font-family="Amiri" font-size="36" fill="#F6E0A4" text-anchor="middle" direction="rtl">تطبيق آفاق السيرة • صدقة جارية</text>
+<text x="540" y="1232" font-family="Amiri" font-size="30" fill="#FFF8E0" text-anchor="middle" direction="rtl">حمّل التطبيق: afaq-test.vercel.app</text>
+<text x="540" y="1290" font-family="Amiri" font-size="24" fill="rgba(185,212,201,0.9)" text-anchor="middle" direction="rtl">تطوير: Ahmed Abohany</text>
 </svg>`;
 
     const resvg = new Resvg(svg, {
