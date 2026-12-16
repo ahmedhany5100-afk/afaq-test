@@ -1,282 +1,207 @@
-const { createCanvas, GlobalFonts, loadImage } = require('@napi-rs/canvas');
+const fs = require('fs');
+const { Resvg } = require('@resvg/resvg-js');
 
-let fontsReady = false;
+let fontPathCache = null;
 
-async function fetchBuf(url, ua) {
-  try {
-    const r = await fetch(url, ua ? { headers: { 'User-Agent': ua } } : {});
-    if (!r.ok) return null;
-    const b = Buffer.from(await r.arrayBuffer());
-    return b && b.length > 5000 ? b : null;
-  } catch (e) { return null; }
-}
-
-async function loadGoogleTtf(family, weight) {
-  try {
-    const cssUrl = `https://fonts.googleapis.com/css2?family=${family}:wght@${weight}&display=swap`;
-    const ua = 'Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)';
-    const r = await fetch(cssUrl, { headers: { 'User-Agent': ua } });
-    if (!r.ok) return null;
-    const css = await r.text();
-    const m = css.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.ttf)\)/);
-    if (!m) return null;
-    return await fetchBuf(m[1]);
-  } catch (e) { return null; }
-}
-
-async function ensureFonts() {
-  if (fontsReady) return;
-  fontsReady = true;
-
-  const directAmiri = [
-    'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/amiri/Amiri-Bold.ttf',
-    'https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Bold.ttf',
-    'https://cdn.jsdelivr.net/npm/@fontsource/amiri@5.0.0/files/amiri-arabic-700-normal.woff'
+async function ensureFont() {
+  if (fontPathCache && fs.existsSync(fontPathCache)) return fontPathCache;
+  const tmp = '/tmp/Amiri-Bold.ttf';
+  if (fs.existsSync(tmp) && fs.statSync(tmp).size > 20000) {
+    fontPathCache = tmp;
+    return tmp;
+  }
+  const urls = [
+    'https://cdn.jsdelivr.net/npm/@expo-google-fonts/amiri@0.2.3/Amiri_700Bold.ttf',
+    'https://fastly.jsdelivr.net/npm/@expo-google-fonts/amiri@0.2.3/Amiri_700Bold.ttf',
+    'https://unpkg.com/@expo-google-fonts/amiri@0.2.3/Amiri_700Bold.ttf',
+    'https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Bold.ttf'
   ];
-
-  let boldBuf = null;
-  for (const u of directAmiri) {
-    boldBuf = await fetchBuf(u);
-    if (boldBuf) break;
+  for (const u of urls) {
+    try {
+      const r = await fetch(u);
+      if (!r.ok) continue;
+      const b = Buffer.from(await r.arrayBuffer());
+      if (b.length < 20000) continue;
+      fs.writeFileSync(tmp, b);
+      fontPathCache = tmp;
+      return tmp;
+    } catch (e) {}
   }
-  if (!boldBuf) boldBuf = await loadGoogleTtf('Amiri', 700);
-  if (boldBuf) {
-    try { GlobalFonts.registerFromBuffer(boldBuf, 'Amiri'); } catch (e) {}
-  }
-
-  let regBuf = null;
-  for (const u of [
-    'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/amiri/Amiri-Regular.ttf',
-    'https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf'
-  ]) {
-    regBuf = await fetchBuf(u);
-    if (regBuf) break;
-  }
-  if (!regBuf) regBuf = await loadGoogleTtf('Amiri', 400);
-  if (regBuf) {
-    try { GlobalFonts.registerFromBuffer(regBuf, 'Amiri'); } catch (e) {}
-  }
-
-  let cairoBuf = await loadGoogleTtf('Cairo', 700);
-  if (cairoBuf) {
-    try { GlobalFonts.registerFromBuffer(cairoBuf, 'Cairo'); } catch (e) {}
-  }
+  throw new Error('Font download failed');
 }
 
-function rr(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
+function esc(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
 }
 
-function wrap(ctx, t, x, y, mw, lh) {
-  const words = String(t || '').split(/\s+/);
-  let line = '', cy = y;
-  for (let i = 0; i < words.length; i++) {
-    const test = line + words[i] + ' ';
-    if (ctx.measureText(test).width > mw && i > 0) {
-      ctx.fillText(line.trim(), x, cy);
-      line = words[i] + ' ';
-      cy += lh;
+function gold3dText(txt, x, y, size, rot) {
+  let out = `<g transform="rotate(${rot} ${x} ${y})" direction="rtl" text-anchor="middle">`;
+  for (let i = 11; i >= 1; i--) {
+    const col = i > 6 ? '#3a2803' : (i > 3 ? '#6b4d0a' : '#9b7417');
+    out += `<text x="${x + i * 1.1}" y="${y + i * 1.6}" font-family="Amiri" font-size="${size}" fill="${col}" direction="rtl" text-anchor="middle">${esc(txt)}</text>`;
+  }
+  out += `<text x="${x}" y="${y}" font-family="Amiri" font-size="${size}" fill="url(#goldGrad)" stroke="#FFF8D9" stroke-width="1.6" direction="rtl" text-anchor="middle">${esc(txt)}</text>`;
+  out += `</g>`;
+  return out;
+}
+
+function wrapLines(txt, maxChars) {
+  const words = String(txt || '').split(/\s+/);
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    if ((cur + ' ' + w).trim().length > maxChars && cur) {
+      lines.push(cur.trim());
+      cur = w;
     } else {
-      line = test;
+      cur = (cur + ' ' + w).trim();
     }
   }
-  ctx.fillText(line.trim(), x, cy);
-  return cy;
+  if (cur) lines.push(cur);
+  return lines;
 }
 
-function drawGold(ctx, txt, x, y, size, rot = -0.035) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rot);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `bold ${size}px Amiri, Cairo, sans-serif`;
-
-  for (let i = 12; i >= 1; i--) {
-    ctx.fillStyle = i > 6 ? '#3f2c04' : (i > 3 ? '#6e500c' : '#9a7418');
-    ctx.fillText(txt, i * 0.9, i * 1.15);
-  }
-
-  const g = ctx.createLinearGradient(0, -size / 2, 0, size / 2);
-  g.addColorStop(0, '#FFF8D9');
-  g.addColorStop(0.35, '#F5D77E');
-  g.addColorStop(0.68, '#C99E2A');
-  g.addColorStop(1, '#7A570A');
-  ctx.fillStyle = g;
-  ctx.fillText(txt, 0, 0);
-
-  ctx.strokeStyle = 'rgba(255,250,220,.7)';
-  ctx.lineWidth = 1.6;
-  ctx.strokeText(txt, 0, 0);
-  ctx.restore();
-}
-
-function corner(ctx, cx, cy, sx, sy) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(sx, sy);
-  ctx.strokeStyle = '#D4AF37';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(0, 130);
-  ctx.quadraticCurveTo(0, 0, 130, 0);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(42, 42, 18, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(20, 78);
-  ctx.quadraticCurveTo(46, 46, 78, 20);
-  ctx.stroke();
-  ctx.restore();
+function corner(cx, cy, sx, sy) {
+  return `<g transform="translate(${cx},${cy}) scale(${sx},${sy})" fill="none" stroke="#D4AF37" stroke-width="6">
+    <path d="M0,130 Q0,0 130,0"/>
+    <circle cx="42" cy="42" r="18"/>
+    <path d="M20,78 Q46,46 78,20"/>
+  </g>`;
 }
 
 module.exports = async (req, res) => {
-  await ensureFonts();
-
-  const u = new URL(req.url, 'https://x');
+  const u = new URL(req.url, 'https://afaq-test.vercel.app');
   const q = u.searchParams;
+  const base = 'https://afaq-test.vercel.app';
+
+  if (q.get('debug')) {
+    try {
+      const fp = await ensureFont();
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.status(200).send(JSON.stringify({ ok: true, fontPath: fp, size: fs.statSync(fp).size }));
+    } catch (e) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.status(500).send(JSON.stringify({ ok: false, error: e.message }));
+    }
+    return;
+  }
+
   const name = (q.get('name') || '').trim().slice(0, 40);
   const kind = q.get('kind') || 'gift';
   const title = q.get('title') || (kind === 'gift' ? 'إهداء محبة في الله' : 'أكرمني الله أن أذكره');
   const main = q.get('main') || (kind === 'gift' ? `إلى: ${name || 'من تحب'}` : `${name ? name + ' — ' : ''}أتممت ${q.get('n') || '1000'} تسبيحة`);
-  const sub = q.get('sub') || (kind === 'gift' ? 'ربنا يحفظه ويبارك فيه' : 'صدقة جارية — ﴿فَاذْكُرُونِي أَذْكُرْكُمْ﴾');
-  const base = 'https://afaq-test.vercel.app';
+  const sub = q.get('sub') || (kind === 'gift' ? 'ربنا يحفظه ويبارك فيه' : 'صدقة جارية — ﴿فَذْكُرُونِي أَذْكُرْكُمْ﴾');
 
   if (!q.get('img')) {
-    const params = new URLSearchParams({ img: '1', kind, name, title, main, sub });
+    const params = new URLSearchParams({ img: '1', kind, name, title, main, sub, v: '9' });
     const imgUrl = `${base}/api/card?${params}`;
     const self = `${base}/api/card?${new URLSearchParams({ kind, name, title, main, sub })}`;
     const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} | آفاق السيرة</title>
-<meta name="description" content="${main} — ${sub}">
+<title>${esc(title)} | آفاق السيرة</title>
+<meta name="description" content="${esc(main)} — ${esc(sub)}">
 <meta property="og:type" content="website">
-<meta property="og:title" content="${title} — آفاق السيرة">
-<meta property="og:description" content="${main} — ${sub}">
+<meta property="og:title" content="${esc(title)} — آفاق السيرة">
+<meta property="og:description" content="${esc(main)} — ${esc(sub)}">
 <meta property="og:image" content="${imgUrl}">
 <meta property="og:image:width" content="1080">
 <meta property="og:image:height" content="1440">
-<meta property="og:url" content="${self}">
+<meta property="og:url" content="${esc(self)}">
 <meta name="twitter:card" content="summary_large_image">
-<style>
-body{margin:0;background:#041712;color:#f6e0a4;font-family:Tahoma,sans-serif;text-align:center;padding:18px}
-img{width:100%;max-width:520px;border-radius:18px;border:2px solid #d4af37}
-a{display:inline-block;margin-top:16px;background:linear-gradient(135deg,#f6e0a4,#c59b27);color:#041712;padding:13px 28px;border-radius:14px;font-weight:bold;text-decoration:none;font-size:18px}
-</style></head>
-<body><img src="${imgUrl}" alt="${title}"><br><a href="${base}/">فتح تطبيق آفاق السيرة</a></body></html>`;
+<style>body{margin:0;background:#041712;color:#f6e0a4;font-family:Tahoma,sans-serif;text-align:center;padding:18px}img{width:100%;max-width:520px;border-radius:18px;border:2px solid #d4af37}a{display:inline-block;margin-top:16px;background:linear-gradient(135deg,#f6e0a4,#c59b27);color:#041712;padding:13px 28px;border-radius:14px;font-weight:bold;text-decoration:none;font-size:18px}</style></head>
+<body><img src="${imgUrl}" alt="${esc(title)}"><br><a href="${base}/">فتح تطبيق آفاق السيرة</a></body></html>`;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
     res.status(200).send(html);
     return;
   }
 
-  const W = 1080, H = 1440;
-  const cv = createCanvas(W, H);
-  const ctx = cv.getContext('2d');
-
-  const bg = ctx.createRadialGradient(W / 2, H * 0.32, 80, W / 2, H * 0.5, H * 0.9);
-  bg.addColorStop(0, '#115240');
-  bg.addColorStop(0.55, '#082D23');
-  bg.addColorStop(1, '#031510');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
-  ctx.strokeStyle = 'rgba(212,175,55,.07)';
-  ctx.lineWidth = 3;
-  for (let r = 0; r < 7; r++) {
-    ctx.beginPath();
-    ctx.arc(W / 2, H * 0.42, 140 + r * 110, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  ctx.strokeStyle = '#D4AF37';
-  ctx.lineWidth = 16;
-  ctx.strokeRect(34, 34, W - 68, H - 68);
-  ctx.strokeStyle = '#8B6914';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(66, 66, W - 132, H - 132);
-
-  corner(ctx, 84, 84, 1, 1);
-  corner(ctx, W - 84, 84, -1, 1);
-  corner(ctx, 84, H - 84, 1, -1);
-  corner(ctx, W - 84, H - 84, -1, -1);
-
   try {
-    const r = await fetch(base + '/icon.png');
-    if (r.ok) {
-      const im = await loadImage(Buffer.from(await r.arrayBuffer()));
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(W / 2, 175, 82, 0, Math.PI * 2);
-      ctx.fillStyle = '#041A14';
-      ctx.fill();
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = '#D4AF37';
-      ctx.stroke();
-      ctx.clip();
-      ctx.drawImage(im, W / 2 - 82, 93, 164, 164);
-      ctx.restore();
-    }
-  } catch (e) {}
+    const fp = await ensureFont();
+    let logoUri = '';
+    try {
+      const lr = await fetch(base + '/icon.png');
+      if (lr.ok) {
+        const lb = Buffer.from(await lr.arrayBuffer());
+        logoUri = 'data:image/png;base64,' + lb.toString('base64');
+      }
+    } catch (e) {}
 
-  drawGold(ctx, 'آفاق السيرة', W / 2, 305, 68, 0);
+    let mainSize = 104;
+    if (main.length > 16) mainSize = 86;
+    if (main.length > 24) mainSize = 70;
+    if (main.length > 34) mainSize = 56;
+    if (main.length > 46) mainSize = 46;
 
-  ctx.fillStyle = '#F6E0A4';
-  ctx.font = 'bold 46px Amiri, Cairo, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(title, W / 2, 395);
+    const subLines = wrapLines(sub, 26).slice(0, 3);
+    const subSvg = subLines.map((ln, i) =>
+      `<text x="540" y="${870 + i * 68}" font-family="Amiri" font-size="48" fill="#FFF8E3" direction="rtl" text-anchor="middle">${esc(ln)}</text>`
+    ).join('');
 
-  ctx.strokeStyle = '#C59B27';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(W / 2 - 220, 440);
-  ctx.lineTo(W / 2 + 220, 440);
-  ctx.stroke();
-  ctx.fillStyle = '#F6E0A4';
-  ctx.beginPath();
-  ctx.arc(W / 2, 440, 8, 0, Math.PI * 2);
-  ctx.fill();
+    const logoNode = logoUri
+      ? `<image href="${logoUri}" x="458" y="93" width="164" height="164" clip-path="url(#logoClip)" preserveAspectRatio="xMidYMid slice"/>`
+      : `<text x="540" y="195" font-family="Amiri" font-size="52" fill="#F6E0A4" text-anchor="middle">آفاق</text>`;
 
-  let fs = 96;
-  if (main.length > 22) fs = 76;
-  if (main.length > 38) fs = 60;
-  drawGold(ctx, main, W / 2, 650, fs, -0.035);
+    const circles = [140, 250, 360, 470, 580, 690].map(r =>
+      `<circle cx="540" cy="605" r="${r}" fill="none" stroke="rgba(212,175,55,0.07)" stroke-width="3"/>`
+    ).join('');
 
-  ctx.fillStyle = '#FFF8E3';
-  ctx.font = 'bold 50px Amiri, Cairo, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  wrap(ctx, sub, W / 2, 870, W - 220, 68);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1440" viewBox="0 0 1080 1440">
+<defs>
+  <radialGradient id="bgGrad" cx="50%" cy="32%" r="75%">
+    <stop offset="0%" stop-color="#115240"/>
+    <stop offset="55%" stop-color="#082D23"/>
+    <stop offset="100%" stop-color="#031510"/>
+  </radialGradient>
+  <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFF8D9"/>
+    <stop offset="35%" stop-color="#F5D77E"/>
+    <stop offset="68%" stop-color="#C99E2A"/>
+    <stop offset="100%" stop-color="#7A570A"/>
+  </linearGradient>
+  <clipPath id="logoClip"><circle cx="540" cy="175" r="82"/></clipPath>
+</defs>
+<rect width="1080" height="1440" fill="url(#bgGrad)"/>
+${circles}
+<rect x="34" y="34" width="1012" height="1372" rx="28" fill="none" stroke="#D4AF37" stroke-width="16"/>
+<rect x="66" y="66" width="948" height="1308" rx="20" fill="none" stroke="#8B6914" stroke-width="5"/>
+${corner(84, 84, 1, 1)}
+${corner(996, 84, -1, 1)}
+${corner(84, 1356, 1, -1)}
+${corner(996, 1356, -1, -1)}
+<circle cx="540" cy="175" r="82" fill="#041A14" stroke="#D4AF37" stroke-width="6"/>
+${logoNode}
+${gold3dText('آفاق السيرة', 540, 310, 68, 0)}
+<text x="540" y="400" font-family="Amiri" font-size="46" fill="#F6E0A4" direction="rtl" text-anchor="middle">${esc(title)}</text>
+<line x1="320" y1="445" x2="760" y2="445" stroke="#C59B27" stroke-width="4"/>
+<circle cx="540" cy="445" r="8" fill="#F6E0A4"/>
+${gold3dText(main, 540, 650, mainSize, -3)}
+${subSvg}
+<rect x="110" y="1110" width="860" height="220" rx="26" fill="rgba(4,23,18,0.88)" stroke="#D4AF37" stroke-width="4"/>
+<text x="540" y="1170" font-family="Amiri" font-size="36" fill="#F6E0A4" direction="rtl" text-anchor="middle">✦ تطبيق آفاق السيرة • صدقة جارية ✦</text>
+<text x="540" y="1232" font-family="Amiri" font-size="30" fill="#FFF8E0" direction="rtl" text-anchor="middle">حمّل التطبيق: afaq-test.vercel.app</text>
+<text x="540" y="1290" font-family="Amiri" font-size="24" fill="rgba(185,212,201,0.9)" direction="rtl" text-anchor="middle">تطوير: Ahmed Abohany</text>
+</svg>`;
 
-  ctx.fillStyle = 'rgba(4,23,18,.88)';
-  ctx.strokeStyle = '#D4AF37';
-  ctx.lineWidth = 4;
-  rr(ctx, 110, 1120, W - 220, 210, 26);
-  ctx.fill();
-  ctx.stroke();
+    const resvg = new Resvg(svg, {
+      fitTo: { mode: 'width', value: 1080 },
+      font: {
+        fontFiles: [fp],
+        loadSystemFonts: false,
+        defaultFontFamily: 'Amiri'
+      }
+    });
+    const png = resvg.render().asPng();
 
-  ctx.fillStyle = '#F6E0A4';
-  ctx.font = 'bold 36px Amiri, Cairo, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('✦ تطبيق آفاق السيرة • صدقة جارية ✦', W / 2, 1175);
-
-  ctx.fillStyle = '#FFF8E0';
-  ctx.font = 'bold 30px Cairo, Amiri, sans-serif';
-  ctx.fillText('حمّل التطبيق: afaq-test.vercel.app', W / 2, 1235);
-
-  ctx.fillStyle = 'rgba(185,212,201,.85)';
-  ctx.font = '24px Cairo, Amiri, sans-serif';
-  ctx.fillText('تطوير: Ahmed Abohany', W / 2, 1290);
-
-  const png = cv.toBuffer('image/png');
-  res.setHeader('Content-Type', 'image/png');
-  res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800');
-  res.status(200).send(png);
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(png);
+  } catch (err) {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.status(500).send(JSON.stringify({ ok: false, error: err.message }));
+  }
 };
