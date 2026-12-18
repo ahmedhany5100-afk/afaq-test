@@ -41,6 +41,44 @@ jobs:
           [ -f salawat.mp3 ] && cp salawat.mp3 android/app/src/main/res/raw/salawat.mp3 || true
           npx cap sync android
 
+      - name: Apply app icon from icon.png
+        run: |
+          if [ -f "icon.png" ]; then
+            python3 -m pip install --quiet pillow
+            python3 - << 'PY'
+          import os
+          from PIL import Image, ImageDraw
+          src = Image.open("icon.png").convert("RGBA")
+          bg = (6, 54, 42, 255)
+          sizes = {"mdpi": (48, 108), "hdpi": (72, 162), "xhdpi": (96, 216), "xxhdpi": (144, 324), "xxxhdpi": (192, 432)}
+          res = "android/app/src/main/res"
+          for name, (sz, fsz) in sizes.items():
+              d = os.path.join(res, f"mipmap-{name}")
+              os.makedirs(d, exist_ok=True)
+              sq = src.resize((sz, sz), Image.LANCZOS)
+              sq.save(os.path.join(d, "ic_launcher.png"))
+              mask = Image.new("L", (sz, sz), 0)
+              ImageDraw.Draw(mask).ellipse((0, 0, sz - 1, sz - 1), fill=255)
+              rnd = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
+              rnd.paste(sq, (0, 0), mask)
+              rnd.save(os.path.join(d, "ic_launcher_round.png"))
+              fg = Image.new("RGBA", (fsz, fsz), bg)
+              inner = int(fsz * 0.68)
+              icon_fg = src.resize((inner, inner), Image.LANCZOS)
+              off = (fsz - inner) // 2
+              fg.paste(icon_fg, (off, off), icon_fg)
+              fg.save(os.path.join(d, "ic_launcher_foreground.png"))
+          os.makedirs(os.path.join(res, "values"), exist_ok=True)
+          with open(os.path.join(res, "values", "ic_launcher_background.xml"), "w") as f:
+              f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#06362a</color>\n</resources>\n')
+          os.makedirs(os.path.join(res, "mipmap-anydpi-v26"), exist_ok=True)
+          xml = '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@color/ic_launcher_background"/>\n    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n</adaptive-icon>\n'
+          for fn in ("ic_launcher.xml", "ic_launcher_round.xml"):
+              with open(os.path.join(res, "mipmap-anydpi-v26", fn), "w") as f:
+                  f.write(xml)
+          PY
+          fi
+
       - name: Build Debug APK
         working-directory: android
         run: ./gradlew assembleDebug
