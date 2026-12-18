@@ -1,0 +1,52 @@
+name: Build Afaq Al-Sirah APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Capacitor packages
+        run: npm install
+
+      - name: Prepare www folder from repo root
+        run: npm run build:www
+
+      - name: Create Android project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          mkdir -p android/app/src/main/res/raw
+          [ -f adhan.mp3 ] && cp adhan.mp3 android/app/src/main/res/raw/adhan.mp3 || true
+          [ -f adhan-fajr.mp3 ] && cp adhan-fajr.mp3 android/app/src/main/res/raw/adhan_fajr.mp3 || true
+          [ -f salawat.mp3 ] && cp salawat.mp3 android/app/src/main/res/raw/salawat.mp3 || true
+          npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Afaq-Al-Sirah-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
