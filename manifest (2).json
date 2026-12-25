@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "آفاق السيرة",
+  "short_name": "آفاق السيرة",
+  "description": "المصحف الشريف مع التفسير الميسر، تلاوات كبار القراء، إذاعة القرآن الكريم، مواقيت الصلاة وبوصلة القبلة، الأذكار، المسبحة، والإهداء — صدقة جارية.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#06362a",
+  "theme_color": "#06362a",
+  "dir": "rtl",
+  "lang": "ar",
+  "categories": ["education", "lifestyle"],
+  "icons": [
+    { "src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

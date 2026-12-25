@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>آفاق السيرة — صدقة جارية</title>
+  <meta name="description" content="آفاق السيرة: المصحف الشريف مع التفسير الميسر، تلاوات كبار القراء، إذاعة القرآن الكريم المصرية والسعودية، مواقيت الصلاة لمحافظات مصر، بوصلة القبلة، الأذكار، المسبحة، والإهداء." />
+  <meta name="theme-color" content="#06362a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="آفاق السيرة" />
+  <meta property="og:title" content="آفاق السيرة" />
+  <meta property="og:description" content="المصحف والتفسير، التلاوات والإذاعة، مواقيت الصلاة والقبلة، الأذكار، المسبحة، والإهداء — صدقة جارية." />
+  <meta property="og:image" content="./icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" />
+  <link rel="stylesheet" href="./app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="آفاق السيرة — الرئيسية">
+      <img src="./icon.png" alt="آفاق السيرة" width="38" height="38" />
+      <div>
+        <h1>آفاق السيرة</h1>
+        <p>صدقة جارية · مصحف · تلاوات · أذكار</p>
+      </div>
+    </a>
+    <div class="top-actions">
+      <button class="icon-btn" id="installBtn" type="button" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        <span>تثبيت</span>
+      </button>
+      <button class="icon-btn" id="shareAppBtn" type="button" aria-label="مشاركة رابط التطبيق">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+
+  <div class="player" id="player">
+    <div class="player-inner" role="region" aria-label="مشغل الصوت">
+      <div class="player-progress" aria-hidden="true"><i id="pProgress"></i></div>
+      <div class="player-art" id="pArt" aria-hidden="true"></div>
+      <div class="player-info">
+        <strong id="pTitle">اختر سورة أو إذاعة</strong>
+        <span id="pSub">اضغط تشغيل للاستماع</span>
+      </div>
+      <button class="p-btn" id="pReciter" type="button" aria-label="تبديل القارئ"></button>
+      <button class="p-btn" id="pPrev" type="button" aria-label="السورة السابقة"></button>
+      <button class="p-btn main" id="pPlay" type="button" aria-label="تشغيل"></button>
+      <button class="p-btn" id="pNext" type="button" aria-label="السورة التالية"></button>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="التنقل الرئيسي">
+    <div class="tabbar-inner" id="tabs"></div>
+  </nav>
+
+  <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle">
+    <div class="sheet-body" id="sheetBody"></div>
+  </dialog>
+
+  <div class="inapp-alert" id="inappAlert" role="alert" aria-live="polite" hidden>
+    <div class="inapp-alert-body">
+      <strong id="inappTitle">تنبيه</strong>
+      <span id="inappText"></span>
+    </div>
+    <button class="btn sm gold" id="inappStop" type="button">إيقاف</button>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <audio id="audio" preload="none"></audio>
+  <audio id="sfxAudio" preload="none"></audio>
+
+  <script src="./quran-data.js"></script>
+  <script src="./content.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
