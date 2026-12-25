@@ -4,7 +4,7 @@
   "private": true,
   "description": "تطبيق آفاق السيرة — Android APK عبر Capacitor",
   "scripts": {
-    "build:www": "node -e \"const fs=require('fs'); fs.rmSync('www',{recursive:true,force:true}); fs.mkdirSync('www'); ['index.html','adhan.mp3','adhan-fajr.mp3','salawat.mp3','icon.png','manifest.json','sw.js'].forEach(f=>{ if(fs.existsSync(f)) fs.copyFileSync(f,'www/'+f); });\""
+    "build:www": "node -e \"const fs=require('fs'); fs.rmSync('www',{recursive:true,force:true}); fs.mkdirSync('www'); ['index.html','icon.png','manifest.json','sw.js'].forEach(f=>{ if(fs.existsSync(f)) fs.copyFileSync(f,'www/'+f); }); ['assets','icons'].forEach(d=>fs.cpSync(d,'www/'+d,{recursive:true}));\""
   },
   "dependencies": {
     "@capacitor/android": "^6.1.2",
