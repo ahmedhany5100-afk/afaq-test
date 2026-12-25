@@ -349,6 +349,9 @@
 
   let cleanup = null;
   function route() {
+    document.body.classList.remove('mushaf-focus');
+    document.querySelector('.mushaf-drawer-backdrop')?.remove();
+    document.querySelector('.mushaf-drawer')?.remove();
     if (cleanup) { cleanup(); cleanup = null; }
     const [view, arg, arg2] = location.hash.replace(/^#\/?/, '').split('/');
     document.querySelectorAll('.tab').forEach((t) => {
@@ -442,6 +445,85 @@
   }
   setInterval(checkAdhanTick, 15000);
 
+
+  /* ================= v11 Helpers: Avatars, Bookmarks, Juz ================= */
+  const AV_PALETTES = [
+    ['#06362a', '#0f5c47', '#e6be58'],
+    ['#103c32', '#1b6b56', '#d8ad45'],
+    ['#0b2e26', '#165242', '#ecc86a'],
+    ['#183a30', '#235e4d', '#cfa037'],
+    ['#0e352b', '#195848', '#e2b950'],
+    ['#15332b', '#205044', '#d4a63c']
+  ];
+  function reciterInitials(name) {
+    const clean = name.replace(/^(الشيخ|د\.|دكتور)\s+/, '').trim();
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return parts[0][0] + ' ' + parts[parts.length - 1][0];
+    return clean.slice(0, 2);
+  }
+  function reciterAvatar(r, size = 56) {
+    const idx = Math.max(0, RECITERS.findIndex((x) => x.id === r.id));
+    const [c1, c2, g] = AV_PALETTES[idx % AV_PALETTES.length];
+    const ini = esc(reciterInitials(r.n));
+    const svg = `<svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">
+      <defs>
+        <linearGradient id="av-${esc(r.id)}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${c2}"/>
+          <stop offset="100%" stop-color="${c1}"/>
+        </linearGradient>
+      </defs>
+      <circle cx="32" cy="32" r="30" fill="url(#av-${esc(r.id)})" stroke="${g}" stroke-width="2.2"/>
+      <circle cx="32" cy="32" r="24" fill="none" stroke="${g}" stroke-width="0.9" stroke-opacity="0.45" stroke-dasharray="2.5 2.5"/>
+      <path d="M32 6 L34.2 10 L32 14 L29.8 10 Z M32 50 L34.2 54 L32 58 L29.8 54 Z" fill="${g}" opacity="0.85"/>
+      <text x="32" y="38" text-anchor="middle" fill="#fbf3de" font-family="Amiri, Cairo, serif" font-size="18" font-weight="700">${ini}</text>
+    </svg>`;
+    if (r.img) {
+      return `<span class="rec-av" style="width:${size}px;height:${size}px"><img src="${esc(r.img)}" alt="${esc(r.n)}" loading="lazy" onerror="this.remove();this.parentNode.classList.add('fallback')" />${svg}</span>`;
+    }
+    return `<span class="rec-av" style="width:${size}px;height:${size}px">${svg}</span>`;
+  }
+
+  const JUZ_STARTS = [
+    [1,1,1],[2,2,142],[3,2,253],[4,3,93],[5,4,24],[6,4,148],[7,5,82],[8,6,111],[9,7,88],[10,8,41],
+    [11,9,93],[12,11,6],[13,12,53],[14,15,1],[15,17,1],[16,18,75],[17,21,1],[18,23,1],[19,25,21],[20,27,56],
+    [21,29,46],[22,33,31],[23,36,28],[24,39,32],[25,41,47],[26,46,1],[27,51,31],[28,58,1],[29,67,1],[30,78,1]
+  ];
+  function getBookmarks() {
+    const arr = store.get('bookmarks');
+    if (Array.isArray(arr)) return arr;
+    const old = store.get('bookmark');
+    return old && old.s ? [old] : [];
+  }
+  function saveBookmarkItem(item) {
+    const list = getBookmarks().filter((x) => !(x.s === item.s && x.a === item.a));
+    list.unshift(item);
+    const trimmed = list.slice(0, 15);
+    store.set('bookmarks', trimmed);
+    store.set('bookmark', item);
+    return trimmed;
+  }
+  function removeBookmarkItem(s, a) {
+    const list = getBookmarks().filter((x) => !(x.s === s && x.a === a));
+    store.set('bookmarks', list);
+    store.set('bookmark', list[0] || null);
+    return list;
+  }
+  function getDailyWird() {
+    const plan = store.get('khatmah', { days: 30, doneDays: 0 });
+    const perDay = Math.ceil(604 / plan.days);
+    const start = Math.min(604, plan.doneDays * perDay + 1);
+    const end = Math.min(604, (plan.doneDays + 1) * perDay);
+    const pct = Math.min(100, Math.round((plan.doneDays / plan.days) * 100));
+    return { plan, perDay, start, end, pct };
+  }
+  function approxSurahFromPage(page) {
+    // Simple approximation for opening surah on daily wird button
+    const marks = [[1,1],[2,2],[50,3],[77,4],[106,5],[128,6],[151,7],[177,8],[187,9],[208,10],[221,11],[235,12],[249,13],[255,14],[262,15],[267,16],[282,17],[293,18],[305,19],[312,20],[322,21],[332,22],[342,23],[350,24],[359,25],[367,26],[377,27],[385,28],[396,29],[404,30],[411,31],[415,32],[418,33],[428,34],[434,35],[440,36],[446,37],[453,38],[458,39],[467,40],[477,41],[483,42],[489,43],[496,44],[499,45],[502,46],[507,47],[511,48],[515,49],[518,50],[520,51],[523,52],[526,53],[528,54],[531,55],[534,56],[537,57],[542,58],[545,59],[549,60],[551,61],[553,62],[554,63],[556,64],[558,65],[560,66],[562,67],[564,68],[566,69],[568,70],[570,71],[572,72],[574,73],[575,74],[577,75],[578,76],[580,77],[582,78],[583,79],[585,80],[586,81],[587,82],[587,83],[589,84],[590,85],[591,86],[591,87],[592,88],[593,89],[594,90],[595,91],[595,92],[596,93],[596,94],[597,95],[597,96],[598,97],[598,98],[599,99],[599,100],[600,101],[600,102],[601,103],[601,104],[601,105],[602,106],[602,107],[602,108],[603,109],[603,110],[603,111],[604,112]];
+    let s = 1;
+    for (const [p, sn] of marks) { if (page >= p) s = sn; else break; }
+    return s;
+  }
+
   /* ================= Home ================= */
   function renderHome() {
     const bm = store.get('bookmark');
@@ -449,6 +531,8 @@
     const v = VERSES[Math.floor(Date.now() / 864e5) % VERSES.length];
     const gov = currentGov();
     const isFriday = new Date().getDay() === 5;
+    const wird = getDailyWird();
+    const wirdSurah = approxSurahFromPage(wird.start);
 
     app.innerHTML = `
       <section class="view" aria-label="الرئيسية">
@@ -459,6 +543,22 @@
           </div>
           <div class="countdown" id="hCount">--:--:--</div>
           <a class="loc" href="#/prayer">${ic('pin')}<span>${esc(gov.n)} · المواقيت والقبلة والأذان</span></a>
+        </div>
+
+        <div class="card wird-card">
+          <div class="wird-head">
+            <div>
+              <span class="wird-badge">الورد اليومي</span>
+              <h3>من صفحة ${wird.start} إلى صفحة ${wird.end}</h3>
+              <p>خطة ${wird.plan.days} يوم · ${wird.perDay} صفحة يومياً</p>
+            </div>
+            <span class="wird-pct en-num">${wird.pct}%</span>
+          </div>
+          <div class="wird-bar" aria-hidden="true"><i style="width:${wird.pct}%"></i></div>
+          <div class="btn-grid-2" style="margin-top:10px">
+            <a class="btn gold sm" href="#/quran/${wirdSurah}">${ic('book')} ابدأ القراءة</a>
+            <a class="btn ghost sm" href="#/khatmah">${ic('target')} إدارة الختمة</a>
+          </div>
         </div>
 
         ${isFriday ? `
@@ -483,10 +583,10 @@
         </button>` : ''}
 
         <div class="shortcuts">
-          <a class="shortcut" href="#/quran"><span class="ic">${ic('book')}</span><strong>المصحف</strong><span>رسم عثماني وتفسير</span></a>
-          <a class="shortcut" href="#/listen"><span class="ic">${ic('headphones')}</span><strong>القراء والإذاعة</strong><span>تلاوات وبث مباشر</span></a>
-          <a class="shortcut" href="#/prayer"><span class="ic">${ic('compass')}</span><strong>القبلة والأذان</strong><span>البوصلة والمواقيت</span></a>
-          <a class="shortcut" href="#/khatmah"><span class="ic">${ic('target')}</span><strong>الختمة الذكية</strong><span>خطة قراءة يومية</span></a>
+          <a class="shortcut" href="#/quran"><span class="ic">${ic('book')}</span><strong>المصحف</strong><span>ملئ الصفحة وتفسير</span></a>
+          <a class="shortcut" href="#/listen"><span class="ic">${ic('headphones')}</span><strong>القراء</strong><span>صور وتلاوات مختارة</span></a>
+          <a class="shortcut" href="#/prayer"><span class="ic">${ic('compass')}</span><strong>الصلاة والقبلة</strong><span>الأذان والصلاة على النبي</span></a>
+          <a class="shortcut" href="#/adhkar"><span class="ic">${ic('heart')}</span><strong>الأذكار</strong><span>صباح ومساء ومشاركة</span></a>
         </div>
 
         <div class="card verse-of-day">
@@ -581,33 +681,146 @@
     if (!(n >= 1 && n <= 114)) { location.hash = '#/quran'; return; }
     const s = SURAHS[n - 1];
     store.set('lastSurah', n);
+    document.body.classList.add('mushaf-focus');
+    const isNight = store.get('mushafTheme', 'cream') === 'night';
+    const bms = getBookmarks();
+    const wird = getDailyWird();
+
     app.innerHTML = `
-      <section class="view mushaf-view" aria-label="سورة ${s[1]}">
-        <div class="reader-head">
-          <a class="btn ghost sm" href="#/quran">${ic('right')} الفهرس</a>
-          <div class="size-ctrl">
-            <button type="button" id="fMinus" aria-label="تصغير الخط">−</button>
-            <button type="button" id="fPlus" aria-label="تكبير الخط">+</button>
+      <section class="mushaf-full${isNight ? ' mushaf-night' : ''}" id="mushafFull" aria-label="سورة ${s[1]}">
+        <div class="mushaf-topbar">
+          <button class="m-top-btn" id="mMenuBtn" type="button" aria-label="القائمة الجانبية">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <div class="m-top-title">
+            <strong>سورة ${s[1]}</strong>
+            <small id="mPageMeta">${s[3]} · ${s[2]} آية</small>
           </div>
-          <button class="btn gold sm" type="button" id="listenSurah">${ic('headphones')} استمع</button>
+          <a class="m-top-btn" href="#/" aria-label="الرئيسية">${ic('right')}</a>
         </div>
-        <div class="surah-banner">سورة ${s[1]}<small>${s[3]} · ${s[2]} آية</small></div>
-        ${n !== 1 && n !== 9 ? `<p class="bismillah">${BISM}</p>` : ''}
-        <div class="mushaf" id="mushaf"><div class="loading"><div class="spinner"></div>جارٍ تحميل السورة…</div></div>
-        <p class="ref" style="text-align:center;color:#5a4d2c">اضغط على أي آية لعرض التفسير الميسر ومشاركتها كصورة أو حفظ علامة</p>
-        <div class="reader-nav">
-          ${n > 1 ? `<a class="btn ghost sm" href="#/quran/${n - 1}">${ic('right')} سورة ${surahName(n - 1)}</a>` : '<span></span>'}
-          ${n < 114 ? `<a class="btn ghost sm" href="#/quran/${n + 1}">سورة ${surahName(n + 1)} ${ic('left')}</a>` : '<span></span>'}
+
+        <div class="mushaf-frame">
+          <div class="surah-banner">سورة ${s[1]}<small>${s[3]} · ${s[2]} آية</small></div>
+          ${n !== 1 && n !== 9 ? `<p class="bismillah">${BISM}</p>` : ''}
+          <div class="mushaf" id="mushaf"><div class="loading"><div class="spinner"></div>جارٍ تحميل السورة…</div></div>
+          <p class="mushaf-hint">اضغط على أي آية لعرض التفسير الميسر · حفظ علامة · مشاركة كصورة</p>
+          <div class="reader-nav">
+            ${n > 1 ? `<a class="btn ghost sm" href="#/quran/${n - 1}">${ic('right')} سورة ${surahName(n - 1)}</a>` : '<span></span>'}
+            ${n < 114 ? `<a class="btn ghost sm" href="#/quran/${n + 1}">سورة ${surahName(n + 1)} ${ic('left')}</a>` : '<span></span>'}
+          </div>
         </div>
       </section>`;
 
+    // Create slide-out Emerald/Gold Side Drawer on body
+    const backdrop = document.createElement('div');
+    backdrop.className = 'mushaf-drawer-backdrop';
+    backdrop.hidden = true;
+    const drawer = document.createElement('aside');
+    drawer.className = 'mushaf-drawer';
+    drawer.setAttribute('aria-label', 'القائمة الجانبية للمصحف');
+    drawer.hidden = true;
+    drawer.innerHTML = `
+      <div class="drawer-head">
+        <div>
+          <strong>آفاق السيرة</strong>
+          <small>القائمة الجانبية</small>
+        </div>
+        <button class="drawer-close" id="dClose" type="button" aria-label="إغلاق">${ic('x')}</button>
+      </div>
+      <div class="drawer-body">
+        <button class="drawer-row" type="button" data-dsec="surahs">${ic('book')}<span>فهرس السور</span><small class="en-num">114</small></button>
+        <div class="drawer-sublist" id="dSubSurahs" hidden>
+          <input class="drawer-search" id="dSurahQ" type="search" placeholder="ابحث عن سورة..." autocomplete="off" />
+          <div id="dSurahItems"></div>
+        </div>
+
+        <button class="drawer-row" type="button" data-dsec="juz">${ic('target')}<span>الأجزاء</span><small class="en-num">30</small></button>
+        <div class="drawer-sublist" id="dSubJuz" hidden>
+          <div class="drawer-juz-grid">
+            ${JUZ_STARTS.map(([jz, sn, ay]) => `<button type="button" data-juz-s="${sn}" data-juz-a="${ay}">ج ${jz}</button>`).join('')}
+          </div>
+        </div>
+
+        <button class="drawer-row" type="button" data-dsec="bms">${ic('bookmark')}<span>العلامات المرجعية</span><small class="drawer-badge en-num" id="dBmCount">${bms.length}</small></button>
+        <div class="drawer-sublist" id="dSubBms" hidden><div id="dBmItems"></div></div>
+
+        <a class="drawer-row" href="#/khatmah" id="dKhatmah">${ic('star')}<span>الورد اليومي</span><small class="en-num">${wird.start}-${wird.end}</small></a>
+
+        <div class="drawer-row no-hover">
+          ${ic('font') || ic('book')}
+          <span>حجم الخط</span>
+          <div class="d-size-btns">
+            <button type="button" id="dfMinus">A-</button>
+            <button type="button" id="dfPlus">A+</button>
+          </div>
+        </div>
+
+        <button class="drawer-row" type="button" id="dListenSurah">${ic('headphones')}<span>الاستماع للسورة</span></button>
+        <button class="drawer-row" type="button" id="dTafsirTip">${ic('book')}<span>التفسير الميسر</span></button>
+        <button class="drawer-row" type="button" id="dToggleNight">${ic('moon') || ic('star')}<span>لون الصفحة (${isNight ? 'ليلي' : 'كريمي'})</span></button>
+        <a class="drawer-row" href="#/quran" id="dAllIndex">${ic('right')}<span>العودة للفهرس الكامل</span></a>
+      </div>
+      <div class="drawer-foot">آفاق السيرة • صدقة جارية</div>`;
+    document.body.appendChild(backdrop);
+    document.body.appendChild(drawer);
+
+    const openDrawer = () => { backdrop.hidden = false; drawer.hidden = false; requestAnimationFrame(() => { backdrop.classList.add('open'); drawer.classList.add('open'); }); };
+    const closeDrawer = () => { backdrop.classList.remove('open'); drawer.classList.remove('open'); setTimeout(() => { backdrop.hidden = true; drawer.hidden = true; }, 220); };
+    $('#mMenuBtn').onclick = openDrawer;
+    drawer.querySelector('#dClose').onclick = closeDrawer;
+    backdrop.onclick = closeDrawer;
+
+    // Populate Drawer Surahs & Bookmarks
+    const norm = (str) => str.replace(/[إأآا]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+    const drawDrawerSurahs = (q = '') => {
+      const nq = norm(q.trim());
+      const list = SURAHS.filter((x) => !nq || norm(x[1]).includes(nq) || String(x[0]) === q.trim());
+      drawer.querySelector('#dSurahItems').innerHTML = list.map((x) => `
+        <button type="button" class="d-surah-btn${x[0] === n ? ' cur' : ''}" data-ds="${x[0]}">
+          <span class="en-num">${x[0]}</span><strong>سورة ${x[1]}</strong><small class="en-num">${x[2]}</small>
+        </button>`).join('');
+      drawer.querySelectorAll('[data-ds]').forEach((b) => b.onclick = () => { closeDrawer(); location.hash = `#/quran/${b.dataset.ds}`; });
+    };
+    const drawDrawerBms = () => {
+      const list = getBookmarks();
+      drawer.querySelector('#dBmCount').textContent = String(list.length);
+      drawer.querySelector('#dBmItems').innerHTML = list.length ? list.map((b) => `
+        <div class="d-bm-row">
+          <button type="button" data-bm-s="${b.s}" data-bm-a="${b.a}">سورة ${surahName(b.s)} — آية ${b.a}${b.p ? ` · ص ${b.p}` : ''}</button>
+          <button type="button" class="d-bm-del" data-del-s="${b.s}" data-del-a="${b.a}" aria-label="حذف العلامة">×</button>
+        </div>`).join('') : '<p class="d-empty">لا توجد علامات محفوظة بعد — اضغط على أي آية لحفظ علامة.</p>';
+      drawer.querySelectorAll('[data-bm-s]').forEach((b) => b.onclick = () => { closeDrawer(); location.hash = `#/quran/${b.dataset.bmS}/${b.dataset.bmA}`; });
+      drawer.querySelectorAll('[data-del-s]').forEach((b) => b.onclick = () => { removeBookmarkItem(Number(b.dataset.delS), Number(b.dataset.delA)); drawDrawerBms(); toast('تم حذف العلامة'); });
+    };
+    drawDrawerSurahs();
+    drawDrawerBms();
+    drawer.querySelector('#dSurahQ').addEventListener('input', (e) => drawDrawerSurahs(e.target.value));
+    drawer.querySelectorAll('[data-juz-s]').forEach((b) => b.onclick = () => { closeDrawer(); location.hash = `#/quran/${b.dataset.juzS}/${b.dataset.juzA}`; });
+    drawer.querySelectorAll('[data-dsec]').forEach((btn) => {
+      btn.onclick = () => {
+        const key = btn.dataset.dsec;
+        const map = { surahs: '#dSubSurahs', juz: '#dSubJuz', bms: '#dSubBms' };
+        const panel = drawer.querySelector(map[key]);
+        if (panel) panel.hidden = !panel.hidden;
+      };
+    });
+
     const mushaf = $('#mushaf');
+    const fullSec = $('#mushafFull');
     let size = store.get('qsize', 27);
     const applySize = () => mushaf.style.setProperty('--qsize', size + 'px');
     applySize();
-    $('#fMinus').onclick = () => { size = Math.max(18, size - 2); store.set('qsize', size); applySize(); };
-    $('#fPlus').onclick = () => { size = Math.min(40, size + 2); store.set('qsize', size); applySize(); };
-    $('#listenSurah').onclick = () => playSurah(n);
+    drawer.querySelector('#dfMinus').onclick = () => { size = Math.max(18, size - 2); store.set('qsize', size); applySize(); };
+    drawer.querySelector('#dfPlus').onclick = () => { size = Math.min(40, size + 2); store.set('qsize', size); applySize(); };
+    drawer.querySelector('#dListenSurah').onclick = () => { closeDrawer(); playSurah(n); };
+    drawer.querySelector('#dKhatmah').onclick = () => closeDrawer();
+    drawer.querySelector('#dAllIndex').onclick = () => closeDrawer();
+    drawer.querySelector('#dToggleNight').onclick = () => {
+      const next = store.get('mushafTheme', 'cream') === 'night' ? 'cream' : 'night';
+      store.set('mushafTheme', next);
+      fullSec.classList.toggle('mushaf-night', next === 'night');
+      drawer.querySelector('#dToggleNight span').textContent = `لون الصفحة (${next === 'night' ? 'ليلي' : 'كريمي'})`;
+    };
 
     let ayahs;
     try { ayahs = await loadSurah(n); }
@@ -617,8 +830,17 @@
       return;
     }
     if (!document.body.contains(mushaf)) return;
+    if (ayahs[0]?.page) {
+      $('#mPageMeta').textContent = `صفحة ${ayahs[0].page} · الجزء ${ayahs[0].juz}`;
+    }
     const bm = store.get('bookmark');
     mushaf.innerHTML = ayahs.map((a) => `<span class="ayah${bm && bm.s === n && bm.a === a.n ? ' bookmarked' : ''}" role="button" tabindex="0" data-a="${a.n}">${esc(a.text)} <span class="ayah-end">﴿${a.n}﴾</span></span> `).join('');
+
+    drawer.querySelector('#dTafsirTip').onclick = () => {
+      closeDrawer();
+      const target = ayahs[(focusAyah ? focusAyah - 1 : 0)] || ayahs[0];
+      if (target) openAyahSheet(n, target, () => {});
+    };
 
     const open = (el) => {
       const a = ayahs[Number(el.dataset.a) - 1];
@@ -627,6 +849,7 @@
       openAyahSheet(n, a, () => {
         mushaf.querySelectorAll('.ayah.bookmarked').forEach((x) => x.classList.remove('bookmarked'));
         el.classList.add('bookmarked');
+        drawDrawerBms();
       });
     };
     mushaf.addEventListener('click', (e) => { const el = e.target.closest('.ayah'); if (el) open(el); });
@@ -673,7 +896,7 @@
       filename: `afaq-ayah-${n}-${a.n}.png`
     });
     $('#aBm').onclick = () => {
-      store.set('bookmark', { s: n, a: a.n, p: a.page });
+      saveBookmarkItem({ s: n, a: a.n, p: a.page });
       onBookmark(); toast('تم حفظ علامة التوقف'); closeSheet();
     };
   }
@@ -689,7 +912,7 @@
     pendingSeek: 0
   };
   const pEl = { title: $('#pTitle'), sub: $('#pSub'), play: $('#pPlay'), prev: $('#pPrev'), next: $('#pNext'), rec: $('#pReciter'), art: $('#pArt'), prog: $('#pProgress') };
-  pEl.prev.innerHTML = ic('prev'); pEl.next.innerHTML = ic('next'); pEl.rec.innerHTML = ic('users');
+  pEl.prev.innerHTML = ic('prev'); pEl.next.innerHTML = ic('next');
 
   let lastSaveTs = 0;
   function savePlaybackPos(force = false) {
@@ -816,24 +1039,32 @@
   function openReciterSheet() {
     openSheet(`
       <div class="sheet-head"><h2 id="sheetTitle">تغيير القارئ</h2><button class="close-btn" type="button" data-close aria-label="إغلاق">${ic('x')}</button></div>
-      <div class="sheet-list">
-        ${RECITERS.map((r) => `
-          <button class="reciter-row" type="button" data-rid="${r.id}" aria-pressed="${r.id === P.reciterId}">
-            <span class="av">${initial(r.n)}</span><span>${r.n}</span><small>${r.st}</small>
-          </button>`).join('')}
-      </div>`);
-    sheetBody.querySelectorAll('[data-rid]').forEach((b) => b.addEventListener('click', () => {
-      switchReciter(b.dataset.rid);
-      closeSheet();
-      if (location.hash.startsWith('#/listen')) renderListen();
-    }));
+      <div class="search-wrap" style="margin-bottom:10px">${ic('search')}<input class="input" id="rsQ" type="search" placeholder="ابحث عن قارئ..." autocomplete="off" /></div>
+      <div class="sheet-list" id="rsList"></div>`);
+    const norm = (s) => s.replace(/[إأآا]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+    const draw = (q = '') => {
+      const nq = norm(q.trim());
+      const list = RECITERS.filter((r) => !nq || norm(r.n).includes(nq) || norm(r.st).includes(nq));
+      sheetBody.querySelector('#rsList').innerHTML = list.map((r) => `
+        <button class="reciter-row" type="button" data-rid="${r.id}" aria-pressed="${r.id === P.reciterId}">
+          ${reciterAvatar(r, 42)}
+          <div class="rr-meta"><strong>${r.n}</strong><small>${r.st}</small></div>
+        </button>`).join('') || '<p class="loading">لا توجد نتائج</p>';
+      sheetBody.querySelectorAll('[data-rid]').forEach((b) => b.addEventListener('click', () => {
+        switchReciter(b.dataset.rid);
+        closeSheet();
+        if (location.hash.startsWith('#/listen')) renderListen();
+      }));
+    };
+    draw();
+    sheetBody.querySelector('#rsQ').addEventListener('input', (e) => draw(e.target.value));
   }
 
-  /* ================= Listen ================= */
+  /* ================= Listen (v11 Organized 2-Column Avatar Grid) ================= */
   function renderListen() {
     let sel = P.reciterId;
     app.innerHTML = `
-      <section class="view" aria-label="الاستماع">
+      <section class="view" aria-label="القراء والمشايخ">
         <div class="section-title"><h2>البث المباشر</h2><span class="live">مباشر</span></div>
         <div class="radio-grid">
           ${RADIOS.map((r) => `
@@ -844,10 +1075,11 @@
         </div>
 
         <div class="section-title">
-          <h2>القراء</h2>
-          <button class="btn gold sm" type="button" id="quickChangeRec">${ic('users')} تغيير القارئ</button>
+          <h2>القراء والمشايخ</h2>
+          <span class="en-num">${RECITERS.length} قارئ</span>
         </div>
-        <div class="reciters" id="recs"></div>
+        <div class="search-wrap">${ic('search')}<input class="input" id="rq" type="search" placeholder="ابحث عن قارئ..." autocomplete="off" /></div>
+        <div class="reciters-grid-2" id="recs"></div>
         <div id="styleSwitchWrap"></div>
 
         <div class="section-title"><h2 id="tracksTitle"></h2><span id="tracksCount" class="en-num"></span></div>
@@ -855,8 +1087,8 @@
         <div class="surah-list" id="tracks"></div>
       </section>`;
 
-    $('#quickChangeRec').onclick = openReciterSheet;
     document.querySelectorAll('[data-radio]').forEach((b) => b.addEventListener('click', () => playRadio(b.dataset.radio)));
+    const norm = (s) => s.replace(/[إأآا]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
 
     const drawStyleSwitch = () => {
       const r = reciter(sel); const wrap = $('#styleSwitchWrap');
@@ -868,16 +1100,19 @@
         if (P.kind === 'quran' && P.reciterId === r.id) playSurah(P.surah, r.id, 0);
       }));
     };
-    const drawRecs = () => {
-      $('#recs').innerHTML = RECITERS.map((r) => `
-        <button class="reciter" type="button" data-rec="${r.id}" aria-pressed="${r.id === sel}">
-          <span class="av">${initial(r.n)}</span><span>${r.n}</span><small>${r.st}</small>
-        </button>`).join('');
+    const drawRecs = (q = '') => {
+      const nq = norm(q.trim());
+      const list = RECITERS.filter((r) => !nq || norm(r.n).includes(nq) || norm(r.st).includes(nq));
+      $('#recs').innerHTML = list.map((r) => `
+        <button class="rec-card-v11" type="button" data-rec="${r.id}" aria-pressed="${r.id === sel}">
+          ${reciterAvatar(r, 58)}
+          <strong class="rc-name">${r.n}</strong>
+          <span class="rc-tag">${r.st}</span>
+        </button>`).join('') || '<p class="loading" style="grid-column:1/-1">لا توجد نتائج</p>';
       $('#recs').querySelectorAll('[data-rec]').forEach((b) => b.addEventListener('click', () => {
-        sel = b.dataset.rec; switchReciter(sel); drawRecs(); drawStyleSwitch(); drawTracks($('#tq').value);
+        sel = b.dataset.rec; switchReciter(sel); drawRecs($('#rq').value); drawStyleSwitch(); drawTracks($('#tq').value);
       }));
     };
-    const norm = (s) => s.replace(/[إأآا]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
     const drawTracks = (q = '') => {
       const r = reciter(sel);
       const list = availableSurahs(r).filter((n) => !q.trim() || norm(surahName(n)).includes(norm(q.trim())));
@@ -895,6 +1130,7 @@
       paintPlayer();
     };
     drawRecs(); drawStyleSwitch(); drawTracks();
+    $('#rq').addEventListener('input', (e) => drawRecs(e.target.value));
     $('#tq').addEventListener('input', (e) => drawTracks(e.target.value));
   }
 
@@ -925,17 +1161,25 @@
 
         <div class="times-row-5" id="times"></div>
 
-        <div class="btn-grid-2">
-          <button class="btn" id="adhanOnBtn" type="button">${adhanOn ? 'الأذان مفعّل ✓' : 'تشغيل الأذان'}</button>
-          <button class="btn danger" id="adhanOffBtn" type="button">إيقاف الأذان</button>
-        </div>
+        <div class="prayer-pair-grid">
+          <div class="mini-ctrl-card${adhanOn ? ' active' : ''}">
+            <div class="mc-top">
+              <span class="mc-badge${adhanOn ? ' on' : ''}">${adhanOn ? 'تلقائي ✓' : 'تلقائي'}</span>
+              <button class="toggle-sw${adhanOn ? ' on' : ''}" id="adhanToggle" type="button" role="switch" aria-checked="${adhanOn}" aria-label="تفعيل أو إيقاف الأذان تلقائياً"><i></i></button>
+            </div>
+            <h3>الأذان</h3>
+            <p>${adhanOn ? 'يعمل تلقائياً عند كل صلاة' : 'اضغط لتشغيل الأذان تلقائياً'}</p>
+            <button class="btn ghost sm mc-preview" id="adhanPreview" type="button">${ic('play')} اسمع الآن</button>
+          </div>
 
-        <div class="salawat-card">
-          <h3>الصلاة على النبي ﷺ</h3>
-          <p>${salawatOn ? 'مفعّلة تلقائياً كل ساعة داخل التطبيق ✓' : 'تذكير تلقائي هادئ كل ساعة داخل التطبيق'}</p>
-          <div class="btn-grid-2">
-            <button class="btn" id="salOnBtn" type="button">تشغيل</button>
-            <button class="btn danger" id="salOffBtn" type="button">إيقاف</button>
+          <div class="mini-ctrl-card${salawatOn ? ' active' : ''}">
+            <div class="mc-top">
+              <span class="mc-badge${salawatOn ? ' on' : ''}">${salawatOn ? 'كل ساعة ✓' : 'كل ساعة'}</span>
+              <button class="toggle-sw${salawatOn ? ' on' : ''}" id="salToggle" type="button" role="switch" aria-checked="${salawatOn}" aria-label="تفعيل أو إيقاف الصلاة على النبي كل ساعة"><i></i></button>
+            </div>
+            <h3>الصلاة على النبي ﷺ</h3>
+            <p>${salawatOn ? 'تذكير تلقائي كل ساعة' : 'اضغط للتشغيل كل ساعة تلقائياً'}</p>
+            <button class="btn ghost sm mc-preview" id="salPreview" type="button">${ic('play')} اسمع الآن</button>
           </div>
         </div>
 
@@ -954,10 +1198,34 @@
       </section>`;
 
     $('#govSel').addEventListener('change', (e) => { store.set('gov', e.target.value); renderPrayer(); });
-    $('#adhanOnBtn').onclick = () => { store.set('adhanOn', true); toast('تم تشغيل الأذان داخل التطبيق'); renderPrayer(); };
-    $('#adhanOffBtn').onclick = () => { store.set('adhanOn', false); stopInAppAlert(); toast('تم إيقاف الأذان'); renderPrayer(); };
-    $('#salOnBtn').onclick = () => { getCtx(); store.set('salawatOn', true); scheduleSalawat(); toast('تم تشغيل الصلاة على النبي كل ساعة'); renderPrayer(); };
-    $('#salOffBtn').onclick = () => { store.set('salawatOn', false); scheduleSalawat(); stopInAppAlert(); toast('تم إيقاف التذكير'); renderPrayer(); };
+    $('#adhanToggle').onclick = () => {
+      const next = !store.get('adhanOn', false);
+      store.set('adhanOn', next);
+      if (!next) stopInAppAlert();
+      toast(next ? 'تم تفعيل الأذان التلقائي' : 'تم إيقاف الأذان التلقائي');
+      renderPrayer();
+    };
+    $('#salToggle').onclick = () => {
+      getCtx();
+      const next = !store.get('salawatOn', false);
+      store.set('salawatOn', next);
+      scheduleSalawat();
+      if (!next) stopInAppAlert();
+      toast(next ? 'تم تفعيل الصلاة على النبي كل ساعة' : 'تم إيقاف التذكير');
+      renderPrayer();
+    };
+    $('#adhanPreview').onclick = () => {
+      const sfx = $('#sfxAudio');
+      if (sfx && !sfx.paused && sfx.dataset.cur === 'adhan') { stopInAppAlert(); toast('تم إيقاف الصوت'); return; }
+      showInAppAlert('معاينة صوت الأذان', `${gov.n} — يمكنك الإيقاف في أي وقت`, './adhan.mp3');
+      if (sfx) sfx.dataset.cur = 'adhan';
+    };
+    $('#salPreview').onclick = () => {
+      const sfx = $('#sfxAudio');
+      if (sfx && !sfx.paused && sfx.dataset.cur === 'salawat') { stopInAppAlert(); toast('تم إيقاف الصوت'); return; }
+      showInAppAlert('معاينة الصلاة على النبي ﷺ', 'اللهم صلِّ وسلم وبارك على نبينا محمد', './salawat.mp3');
+      if (sfx) sfx.dataset.cur = 'salawat';
+    };
 
     const drawTimes = (data) => {
       $('#pHijri').textContent = data.hijri;

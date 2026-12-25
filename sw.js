@@ -1,4 +1,4 @@
-const V = 'afaq-v10';
+const V = 'afaq-v11';
 const DATA = 'afaq-data-v2';
 const CORE = [
   './', './index.html', './manifest.json',
