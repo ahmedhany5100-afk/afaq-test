@@ -1,24 +1,24 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="cream">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>آفاق السيرة — صدقة جارية</title>
-  <meta name="description" content="آفاق السيرة: المصحف الشريف مع التفسير الميسر، تلاوات كبار القراء، إذاعة القرآن الكريم المصرية والسعودية، مواقيت الصلاة لمحافظات مصر، بوصلة القبلة، الأذكار، المسبحة، والإهداء." />
+  <meta name="description" content="آفاق السيرة: المصحف الشريف بالرسم العثماني والتفسير الميسر، تلاوات كبار القراء، إذاعة القرآن الكريم، مواقيت الصلاة وبوصلة القبلة، الأذكار، السبحة، والإهداء." />
   <meta name="theme-color" content="#06362a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="آفاق السيرة" />
   <meta property="og:title" content="آفاق السيرة" />
-  <meta property="og:description" content="المصحف والتفسير، التلاوات والإذاعة، مواقيت الصلاة والقبلة، الأذكار، المسبحة، والإهداء — صدقة جارية." />
+  <meta property="og:description" content="المصحف والتفسير، التلاوات والإذاعة، مواقيت الصلاة والقبلة، الأذكار، السبحة، والإهداء — صدقة جارية." />
   <meta property="og:image" content="./icon.png" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="apple-touch-icon" href="./icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&display=swap" />
   <link rel="stylesheet" href="./app.css" />
 </head>
 <body>
@@ -35,9 +35,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
         <span>تثبيت</span>
       </button>
-      <button class="icon-btn" id="shareAppBtn" type="button" aria-label="مشاركة رابط التطبيق">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
-      </button>
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="تبديل اللون بين الكريمي والزمردي" title="تبديل اللون"></button>
     </div>
   </header>
 
@@ -51,7 +49,7 @@
         <strong id="pTitle">اختر سورة أو إذاعة</strong>
         <span id="pSub">اضغط تشغيل للاستماع</span>
       </div>
-      <button class="p-btn" id="pReciter" type="button" aria-label="تبديل القارئ"></button>
+      <button class="p-btn" id="pReciter" type="button" aria-label="تغيير القارئ"></button>
       <button class="p-btn" id="pPrev" type="button" aria-label="السورة السابقة"></button>
       <button class="p-btn main" id="pPlay" type="button" aria-label="تشغيل"></button>
       <button class="p-btn" id="pNext" type="button" aria-label="السورة التالية"></button>

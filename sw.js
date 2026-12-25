@@ -1,5 +1,5 @@
-const V = 'afaq-v9';
-const DATA = 'afaq-data-v1';
+const V = 'afaq-v10';
+const DATA = 'afaq-data-v2';
 const CORE = [
   './', './index.html', './manifest.json',
   './app.css', './app.js', './quran-data.js', './content.js',
