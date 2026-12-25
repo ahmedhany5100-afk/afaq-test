@@ -1,9 +1,9 @@
-const V = 'afaq-v8';
+const V = 'afaq-v9';
 const DATA = 'afaq-data-v1';
 const CORE = [
   './', './index.html', './manifest.json',
-  './assets/app.css', './assets/app.js', './assets/quran-data.js', './assets/content.js',
-  './icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
+  './app.css', './app.js', './quran-data.js', './content.js',
+  './icon.png'
 ];
 
 self.addEventListener('install', (e) => {
