@@ -1,17 +1,20 @@
 {
-  "name": "آفاق السيرة — صدقة جارية",
+  "id": "./",
+  "name": "آفاق السيرة",
   "short_name": "آفاق السيرة",
-  "description": "قصص الأنبياء، المصحف الشريف، إذاعة القرآن، الرقية الشرعية، مواقيت الصلاة والتسبيح.",
-  "start_url": "./index.html",
+  "description": "المصحف الشريف مع التفسير الميسر، تلاوات كبار القراء، إذاعة القرآن الكريم، مواقيت الصلاة وبوصلة القبلة، الأذكار، المسبحة، والإهداء — صدقة جارية.",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#05201A",
-  "theme_color": "#05201A",
+  "background_color": "#06362a",
+  "theme_color": "#06362a",
   "dir": "rtl",
   "lang": "ar",
+  "categories": ["education", "lifestyle"],
   "icons": [
-    { "src": "./icon.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
