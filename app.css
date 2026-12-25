@@ -1039,3 +1039,196 @@ body.mushaf-focus main#app {
   color: #e6be58;
   border-top: 1px solid rgba(230,190,88,0.22);
 }
+
+
+/* === AFAQ V12 STYLES === */
+/* Home 10-Tile Organized Grid */
+.home-tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.h-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(201,154,50,0.42);
+  background: #fffaf0;
+  color: #06362a;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 13.5px;
+  box-shadow: 0 2px 8px rgba(6,54,42,0.05);
+}
+[data-theme="emerald"] .h-tile { background: #0a4234; color: #fbf3de; }
+.h-tile:active { transform: scale(0.97); }
+.ht-ic {
+  width: 34px; height: 34px; border-radius: 10px;
+  background: rgba(6,54,42,0.08); color: #06362a;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+[data-theme="emerald"] .ht-ic { background: rgba(230,190,88,0.18); color: #e6be58; }
+.ht-ic svg { width: 19px; height: 19px; }
+
+/* Practical Full-Screen Mushaf Topbar */
+.mushaf-topbar.v12 { gap: 6px; padding-left: 10px; padding-right: 10px; }
+.m-pill-btn {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(201,154,50,0.5);
+  background: #fffaf0;
+  color: #06362a;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m-pill-btn.gold {
+  background: linear-gradient(135deg, #e6be58, #c99a32);
+  color: #06362a;
+  border: 0;
+  flex: 0.72;
+}
+.mushaf-night .m-pill-btn:not(.gold) { background: #0a4234; color: #fbf3de; }
+.m-car { font-size: 11px; opacity: 0.8; }
+
+/* Subpage Header & Category Squares (Adhkar / Sunan) */
+.subpage-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;
+}
+.subpage-head h2 { margin: 0; font-size: 18px; font-weight: 800; text-align: center; flex: 1; }
+.sec-sub { margin: -4px 0 12px; font-size: 12.5px; opacity: 0.78; }
+.adhkar-cat-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+}
+.cat-square {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  gap: 8px; padding: 18px 10px; min-height: 122px;
+  border-radius: 18px; border: 1.5px solid rgba(201,154,50,0.42);
+  background: #fffaf0; color: #06362a; text-decoration: none;
+  box-shadow: 0 3px 10px rgba(6,54,42,0.05);
+}
+[data-theme="emerald"] .cat-square { background: #0a4234; color: #fbf3de; }
+.cat-square:active { transform: scale(0.97); }
+.cs-ic {
+  width: 42px; height: 42px; border-radius: 14px;
+  background: linear-gradient(135deg, rgba(230,190,88,0.28), rgba(6,54,42,0.08));
+  color: #06362a; display: inline-flex; align-items: center; justify-content: center;
+}
+[data-theme="emerald"] .cs-ic { color: #e6be58; }
+.cs-ic svg { width: 22px; height: 22px; }
+.cat-square strong { font-size: 14px; font-weight: 800; }
+.cs-sub { font-size: 11px; opacity: 0.74; }
+.cs-cnt {
+  font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 999px;
+  background: rgba(201,154,50,0.2); color: #8c6411;
+}
+[data-theme="emerald"] .cs-cnt { background: rgba(230,190,88,0.2); color: #f3d277; }
+
+/* Dhikr Cards (Clean, No Copy Button) */
+.dhikr-list, .names-list { display: flex; flex-direction: column; gap: 10px; }
+.dhikr-card-v12 { padding: 16px; border: 1.5px solid rgba(201,154,50,0.35); }
+.dh-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.dh-idx { font-size: 11.5px; font-weight: 700; opacity: 0.65; }
+.dh-rep {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: linear-gradient(135deg, #e6be58, #c99a32); color: #06362a;
+  font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+}
+.dh-text { margin: 0 0 10px; font-family: 'Amiri', serif; font-size: 21px; line-height: 1.85; }
+.dh-ref { display: block; font-size: 12px; opacity: 0.72; margin-bottom: 10px; }
+.dh-actions { display: flex; justify-content: flex-start; }
+
+/* 99 Names of Allah Cards */
+.name-card-v12 {
+  position: relative; text-align: center; padding: 20px 16px;
+  border: 1.5px solid rgba(201,154,50,0.42);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.name-num {
+  position: absolute; top: 12px; left: 12px;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: linear-gradient(135deg, #e6be58, #c99a32); color: #06362a;
+  font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+}
+.name-title { margin: 0; font-family: 'Amiri', serif; font-size: 38px; line-height: 1.3; color: #06362a; }
+[data-theme="emerald"] .name-title { color: #f3d277; }
+.name-meaning { margin: 0 0 6px; font-size: 14px; opacity: 0.85; max-width: 92%; }
+
+/* Sunan Steps */
+.sunan-steps p { margin: 0 0 10px; font-size: 14px; line-height: 1.7; }
+.sunan-steps p:last-child { margin-bottom: 0; }
+
+/* Royal Circular Medallion + Glossy Rotating Beads Tasbih */
+.dhikr-select-pill {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 11px 16px; border-radius: 999px;
+  border: 1.5px solid rgba(201,154,50,0.5);
+  background: #fffaf0; color: #06362a;
+  font-family: 'Amiri', serif; font-size: 20px; font-weight: 700; cursor: pointer;
+  margin-bottom: 8px;
+}
+[data-theme="emerald"] .dhikr-select-pill { background: #0a4234; color: #fbf3de; }
+.medallion-stage {
+  position: relative; width: 286px; height: 286px; margin: 4px auto 12px;
+  display: flex; align-items: center; justify-content: center;
+}
+.beads-halo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.medallion-tap {
+  position: relative; z-index: 2; width: 170px; height: 170px; border-radius: 50%;
+  border: 4px solid #e6be58;
+  background: radial-gradient(circle at 32% 28%, #16755b, #06362a 68%, #021a14);
+  color: #fbf3de; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  box-shadow: 0 14px 32px rgba(6,54,42,0.34), inset 0 2px 14px rgba(243,210,119,0.28);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.medallion-tap:active { transform: scale(0.95); box-shadow: 0 6px 16px rgba(6,54,42,0.35); }
+.medallion-tap strong { font-size: 56px; font-weight: 800; line-height: 1; color: #f3d277; }
+.medallion-tap span { font-size: 13px; opacity: 0.85; margin-top: 4px; }
+.t-controls-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.t-target-pills {
+  display: flex; background: rgba(6,54,42,0.08); border-radius: 999px; padding: 3px; gap: 2px;
+}
+[data-theme="emerald"] .t-target-pills { background: rgba(255,255,255,0.1); }
+.t-target-pills button {
+  border: 0; border-radius: 999px; padding: 5px 12px; background: transparent;
+  color: inherit; font-family: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+}
+.t-target-pills button.on { background: #06362a; color: #f3d277; }
+.t-total-badge { font-size: 12px; font-weight: 800; opacity: 0.8; }
+.medals-v12 { display: flex; flex-direction: column; gap: 8px; }
+.medal-row {
+  display: flex; align-items: center; gap: 12px; padding: 11px 14px;
+  border-radius: 16px; border: 1.5px solid rgba(201,154,50,0.35);
+  background: #fffaf0; color: #06362a;
+}
+[data-theme="emerald"] .medal-row { background: #0a4234; color: #fbf3de; }
+.medal-disc { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; }
+.medal-row.bronze .medal-disc { background: radial-gradient(circle at 30% 30%, #f0c29c, #a46437); }
+.medal-row.emerald .medal-disc { background: radial-gradient(circle at 30% 30%, #39b594, #084d3a); }
+.medal-row.gold .medal-disc { background: radial-gradient(circle at 30% 30%, #fff0a8, #c99a32); }
+.mr-info { flex: 1; display: flex; flex-direction: column; }
+.mr-info strong { font-size: 14px; }
+.mr-info small { font-size: 11.5px; opacity: 0.72; }
+.mr-pct { font-size: 12.5px; font-weight: 800; color: #c99a32; }
+.mc-preview.playing {
+  background: linear-gradient(135deg, #b83232, #8c1d1d) !important;
+  color: #fff !important; border-color: transparent !important;
+}
