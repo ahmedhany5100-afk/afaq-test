@@ -986,10 +986,11 @@
     app.innerHTML = `
       <section class="mushaf-full${isNight ? ' mushaf-night' : ''}" id="mushafFull" aria-label="سورة ${s[1]}">
         <div class="mushaf-topbar v12">
+          <a class="m-top-btn" href="#/" aria-label="الخروج للرئيسية" title="الرئيسية">${ic('right')}</a>
           <button class="m-top-btn" id="mMenuBtn" type="button" aria-label="القائمة الجانبية">
-            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
           </button>
-          <button class="m-pill-btn" id="mSurahPick" type="button"><span>سورة ${s[1]}</span><span class="m-car">▾</span></button>
+          <button class="m-pill-btn" id="mSurahPick" type="button"><span>${s[1]}</span><span class="m-car">▾</span></button>
           <button class="m-pill-btn gold" id="mRecPick" type="button"><span>القارئ</span><span class="m-car">▾</span></button>
           <button class="m-top-btn" id="mQuickBm" type="button" aria-label="حفظ علامة">${ic('bookmark')}</button>
         </div>
@@ -1232,7 +1233,7 @@
     loading: false,
     pendingSeek: 0
   };
-  const pEl = { title: $('#pTitle'), sub: $('#pSub'), play: $('#pPlay'), prev: $('#pPrev'), next: $('#pNext'), rec: $('#pReciter'), art: $('#pArt'), prog: $('#pProgress') };
+  const pEl = { root: $('#player'), title: $('#pTitle'), sub: $('#pSub'), play: $('#pPlay'), prev: $('#pPrev'), next: $('#pNext'), rec: $('#pReciter'), close: $('#pClose'), art: $('#pArt'), prog: $('#pProgress') };
   pEl.prev.innerHTML = ic('prev'); pEl.next.innerHTML = ic('next');
 
   let lastSaveTs = 0;
@@ -1245,6 +1246,7 @@
   }
   function paintPlayer() {
     const playing = !audio.paused && !audio.ended;
+    if (pEl.root) pEl.root.classList.toggle('is-active', playing || P.loading);
     pEl.play.classList.toggle('loading', P.loading);
     pEl.play.innerHTML = P.loading ? ic('loader') : ic(playing ? 'pause' : 'play');
     const isRadio = P.kind === 'radio';
@@ -1274,6 +1276,7 @@
     });
   }
   function load(src, seekSec = 0) {
+    if (pEl.root) pEl.root.classList.remove('is-hidden');
     stopInAppAlert(); audio.pause(); P.pendingSeek = seekSec || 0; audio.src = src; P.loading = true; paintPlayer();
     audio.play().catch((err) => { if (err && err.name === 'AbortError') return; P.loading = false; paintPlayer(); });
   }
@@ -1334,6 +1337,14 @@
   pEl.prev.onclick = () => stepSurah(-1);
   pEl.next.onclick = () => stepSurah(1);
   pEl.rec.onclick = openReciterSheet;
+  if (pEl.close) pEl.close.onclick = () => {
+    audio.pause();
+    try { audio.currentTime = 0; } catch {}
+    P.kind = null; P.loading = false;
+    if (pEl.root) pEl.root.classList.add('is-hidden');
+    paintPlayer();
+    toast('تم إيقاف التشغيل');
+  };
 
   audio.addEventListener('playing', () => { P.loading = false; paintPlayer(); });
   audio.addEventListener('waiting', () => { P.loading = true; paintPlayer(); });
@@ -1356,6 +1367,54 @@
     } else toast('تعذر تشغيل التلاوة، تحقق من الاتصال');
     P.loading = false; paintPlayer();
   });
+
+
+  /* ================= v13: 200+ Official Reciters via mp3quran.net API ================= */
+  let extRecitersLoaded = false;
+  function mergeExternalReciters(list) {
+    const existing = new Set(RECITERS.map((r) => r.n.trim()));
+    let added = 0;
+    for (const item of list) {
+      if (!item || !item.name || !item.moshaf || !item.moshaf.length) continue;
+      const nm = item.name.trim();
+      if (existing.has(nm)) continue;
+      const m = item.moshaf.find((x) => x.server && Number(x.surah_total) >= 100) || item.moshaf[0];
+      if (!m || !m.server) continue;
+      const srv = m.server.endsWith('/') ? m.server : m.server + '/';
+      RECITERS.push({
+        id: 'mp3q_' + item.id,
+        n: nm,
+        st: (m.name && m.name.includes('مجود')) ? 'مجود' : 'مرتل',
+        s: srv
+      });
+      existing.add(nm);
+      added++;
+    }
+    return added;
+  }
+  async function loadAllMp3QuranReciters(onDone) {
+    if (extRecitersLoaded) { onDone && onDone(RECITERS.length); return; }
+    const cached = store.get('mp3q_reciters_v1');
+    if (cached && Array.isArray(cached) && cached.length > 50) {
+      mergeExternalReciters(cached);
+      extRecitersLoaded = true;
+      onDone && onDone(RECITERS.length);
+      return;
+    }
+    try {
+      const res = await fetch('https://mp3quran.net/api/v3/reciters?language=ar');
+      if (!res.ok) throw new Error('api');
+      const data = await res.json();
+      const list = data.reciters || [];
+      if (list.length) {
+        const slim = list.map((r) => ({ id: r.id, name: r.name, moshaf: (r.moshaf || []).slice(0, 1).map((m) => ({ server: m.server, surah_total: m.surah_total, name: m.name })) }));
+        store.set('mp3q_reciters_v1', slim);
+        mergeExternalReciters(slim);
+        extRecitersLoaded = true;
+        onDone && onDone(RECITERS.length);
+      }
+    } catch {}
+  }
 
   function openReciterSheet() {
     openSheet(`
@@ -1452,6 +1511,11 @@
     };
     drawRecs(); drawStyleSwitch(); drawTracks();
     $('#rq').addEventListener('input', (e) => drawRecs(e.target.value));
+    loadAllMp3QuranReciters((cnt) => {
+      const badge = app.querySelector('.section-title .en-num');
+      if (badge && location.hash.startsWith('#/listen')) badge.textContent = `${cnt} قارئ`;
+      if (location.hash.startsWith('#/listen') && $('#recs')) drawRecs($('#rq').value);
+    });
     $('#tq').addEventListener('input', (e) => drawTracks(e.target.value));
   }
 
@@ -1660,7 +1724,7 @@
     });
   }
 
-  /* ================= 99 Names of Allah (v12 Luxury Cards + 5D Embossed Share) ================= */
+  /* ================= 99 Names of Allah (v13 Compact 2-Column Grid -> Tap for Tafsir & 5D Share) ================= */
   function renderNames() {
     app.innerHTML = `
       <section class="view" aria-label="أسماء الله الحسنى">
@@ -1669,8 +1733,9 @@
           <h2>أسماء الله الحسنى</h2>
           <span class="cs-cnt en-num">${ASMA_ALLAH.length}</span>
         </div>
-        <div class="search-wrap" style="margin-bottom:12px">${ic('search')}<input class="input" id="nq" type="search" placeholder="ابحث في الأسماء أو المعاني..." autocomplete="off" /></div>
-        <div class="names-list" id="namesList"></div>
+        <div class="search-wrap" style="margin-bottom:10px">${ic('search')}<input class="input" id="nq" type="search" placeholder="ابحث عن اسم أو معنى..." autocomplete="off" /></div>
+        <p class="sec-sub">اضغط على أي اسم لعرض معناه الميسر ومشاركته ككارت فاخر على واتساب</p>
+        <div class="names-grid-2" id="namesList"></div>
       </section>`;
     const norm = (s) => s.replace(/[\u0610-\u061A\u064B-\u065F\u0670]/g, '').replace(/[إأآا]/g, 'ا');
     const draw = (q = '') => {
@@ -1678,16 +1743,25 @@
       const rows = ASMA_ALLAH.map((x, idx) => ({ idx: idx + 1, name: x[0], meaning: x[1] }))
         .filter((x) => !nq || norm(x.name).includes(nq) || norm(x.meaning).includes(nq) || String(x.idx) === q.trim());
       $('#namesList').innerHTML = rows.map((x) => `
-        <article class="card name-card-v12">
-          <span class="name-num en-num">${x.idx}</span>
-          <h3 class="name-title">${x.name}</h3>
-          <p class="name-meaning">${esc(x.meaning)}</p>
-          <button class="btn sm wa-btn" type="button" data-nshare="${x.idx - 1}">${ic('wa')} مشاركة واتساب</button>
-        </article>`).join('') || '<p class="loading">لا توجد نتائج</p>';
-      $('#namesList').querySelectorAll('[data-nshare]').forEach((b) => {
+        <button class="name-tile-2" type="button" data-nopen="${x.idx - 1}">
+          <span class="nt-num en-num">${x.idx}</span>
+          <strong class="nt-title">${x.name}</strong>
+        </button>`).join('') || '<p class="loading" style="grid-column:1/-1">لا توجد نتائج</p>';
+      $('#namesList').querySelectorAll('[data-nopen]').forEach((b) => {
         b.onclick = () => {
-          const item = ASMA_ALLAH[Number(b.dataset.nshare)];
-          shareCardAsImage({ kind: 'name', badge: 'أسماء الله الحسنى', body: item[0], extraBody: item[1], filename: `afaq-name-${Number(b.dataset.nshare) + 1}.png` });
+          const idx = Number(b.dataset.nopen);
+          const item = ASMA_ALLAH[idx];
+          openSheet(`
+            <div class="sheet-head"><h2 id="sheetTitle">اسم من أسماء الله الحسنى (${idx + 1})</h2><button class="close-btn" type="button" data-close aria-label="إغلاق">${ic('x')}</button></div>
+            <div class="name-sheet-hero">
+              <strong>${item[0]}</strong>
+            </div>
+            <div class="tafsir-label">المعنى والتفسير الميسر</div>
+            <p class="tafsir">${esc(item[1])}</p>
+            <div style="margin-top:14px">
+              <button class="btn wa-btn" id="nameWaShare" type="button" style="width:100%;justify-content:center">${ic('wa')} مشاركة الكارت الفاخر على واتساب</button>
+            </div>`);
+          sheetBody.querySelector('#nameWaShare').onclick = () => shareCardAsImage({ kind: 'name', badge: 'أسماء الله الحسنى', body: item[0], extraBody: item[1], filename: `afaq-name-${idx + 1}.png` });
         };
       });
     };
@@ -1739,7 +1813,20 @@
     $('#sunanShare').onclick = () => shareCardAsImage({ badge: it.t, body: it.dua, filename: `afaq-${it.k}.png` });
   }
 
-  /* ================= Royal Circular Medallion + Glossy Rotating Beads Tasbih (v12) ================= */
+  /* ================= Royal Circular Medallion + 10 Handcrafted Tasbih Themes (v13) ================= */
+  const TASBIH_THEMES = [
+    { id: 'emerald', name: 'زمردي وذهبي', b1: '#2fa384', b2: '#0a5541', b3: '#031d16', g1: '#fff0b0', g2: '#d8aa42', g3: '#7c5910', arc: '#e6be58', m1: '#16755b', m2: '#06362a', m3: '#021a14', txt: '#f3d277' },
+    { id: 'pearl', name: 'لؤلؤي أبيض', b1: '#ffffff', b2: '#e2e6e9', b3: '#9ba3aa', g1: '#fff4c8', g2: '#d4a63c', g3: '#8c6614', arc: '#c99a32', m1: '#f9f6ee', m2: '#e5dac3', m3: '#bfae8e', txt: '#06362a' },
+    { id: 'amber', name: 'عنبر وكهرمان', b1: '#ffcf6b', b2: '#c97b16', b3: '#5c2f00', g1: '#fff1b8', g2: '#f0b840', g3: '#945e08', arc: '#e0a02b', m1: '#b86c14', m2: '#6b3805', m3: '#361a00', txt: '#ffe699' },
+    { id: 'sapphire', name: 'كحلي ملكي', b1: '#4a7ec7', b2: '#1b3f7a', b3: '#091833', g1: '#eef4ff', g2: '#bcc7d6', g3: '#687382', arc: '#9bbbf0', m1: '#275299', m2: '#122c59', m3: '#08142b', txt: '#e4eeff' },
+    { id: 'oud', name: 'خشب عود', b1: '#9c6b45', b2: '#5c381f', b3: '#29170b', g1: '#f7d89c', g2: '#c99640', g3: '#734d12', arc: '#d6a44e', m1: '#784c2b', m2: '#422714', m3: '#211208', txt: '#f5dba0' },
+    { id: 'ruby', name: 'عقيق أحمر', b1: '#d9535c', b2: '#8a1f28', b3: '#3d090e', g1: '#ffebc2', g2: '#d9a441', g3: '#7d540f', arc: '#e8b658', m1: '#a82a34', m2: '#5c1118', m3: '#2e060a', txt: '#ffe6ab' },
+    { id: 'turquoise', name: 'فيروزي', b1: '#56d6cf', b2: '#128a86', b3: '#063d3b', g1: '#e6fffe', g2: '#7bd6d2', g3: '#1e6e6b', arc: '#37bab4', m1: '#199e99', m2: '#0b5c59', m3: '#042e2c', txt: '#e8fffe' },
+    { id: 'rose', name: 'وردي كوارتز', b1: '#f5b8c7', b2: '#c96f89', b3: '#6e2c40', g1: '#fff1cc', g2: '#deb057', g3: '#8a621a', arc: '#d995a9', m1: '#d47c96', m2: '#8f4158', m3: '#4a1d2b', txt: '#fff0f4' },
+    { id: 'onyx', name: 'أونيكس أسود', b1: '#5c6166', b2: '#232629', b3: '#090a0b', g1: '#fff2bd', g2: '#d9ab3f', g3: '#75530b', arc: '#e6be58', m1: '#31353a', m2: '#16181a', m3: '#070809', txt: '#f3d277' },
+    { id: 'sand', name: 'رملي كريمي', b1: '#f2e4c9', b2: '#c4ab82', b3: '#735f3e', g1: '#55ab90', g2: '#0f634c', g3: '#05291f', arc: '#0f634c', m1: '#d9c39c', m2: '#a68c60', m3: '#635032', txt: '#06362a' }
+  ];
+
   function playBeadClack() {
     try {
       const ctx = getCtx();
@@ -1758,13 +1845,16 @@
   }
 
   function renderTasbih() {
-    const items = window.TASBIH_ITEMS || ['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'الْحَمْدُ لِلَّهِ', 'اللَّهُ أَكْبَرُ', 'أَسْتَغْفِرُ اللَّهَ', 'لَا إِلَٰهَ إِلَّا اللَّهُ', 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ'];
+    const rawItems = window.TASBIH_ITEMS || ['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'الْحَمْدُ لِلَّهِ', 'اللَّهُ أَكْبَرُ', 'أَسْتَغْفِرُ اللَّهَ', 'لَا إِلَٰهَ إِلَّا اللَّهُ', 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ'];
+    const items = rawItems.map((x) => (typeof x === 'string' ? x : (x && (x.t || x.text || x.label)) || ''));
     let curIdx = store.get('tIdx', 0) % items.length;
     let total = store.get('tTotal', 0);
     let session = store.get('tSession', 0);
     let target = store.get('tTarget', 33);
     let soundOn = store.get('tSound', true);
     let vibOn = store.get('tVib', false);
+    let themeIdx = store.get('tTheme', 0) % TASBIH_THEMES.length;
+    const th = TASBIH_THEMES[themeIdx];
     const beadCount = 33;
     let angle = (session % beadCount) * (360 / beadCount);
 
@@ -1798,26 +1888,31 @@
           <span>▾</span>
         </button>
 
+        <div class="tasbih-theme-bar">
+          <button class="t-theme-btn" id="tThemeNext" type="button">تغيير السبحة: <strong>${th.name}</strong> (${themeIdx + 1}/10)</button>
+        </div>
+
         <div class="medallion-stage">
           <svg class="beads-halo" viewBox="0 0 300 300" aria-hidden="true">
             <defs>
               <radialGradient id="bgEmerald" cx="35%" cy="30%" r="70%">
-                <stop offset="0%" stop-color="#2fa384"/><stop offset="55%" stop-color="#0a5541"/><stop offset="100%" stop-color="#031d16"/>
+                <stop offset="0%" stop-color="${th.b1}"/><stop offset="55%" stop-color="${th.b2}"/><stop offset="100%" stop-color="${th.b3}"/>
               </radialGradient>
               <radialGradient id="bgGold" cx="35%" cy="30%" r="70%">
-                <stop offset="0%" stop-color="#fff0b0"/><stop offset="55%" stop-color="#d8aa42"/><stop offset="100%" stop-color="#7c5910"/>
+                <stop offset="0%" stop-color="${th.g1}"/><stop offset="55%" stop-color="${th.g2}"/><stop offset="100%" stop-color="${th.g3}"/>
               </radialGradient>
             </defs>
             <g id="beadsRing" style="transform-origin:150px 150px;transform:rotate(${angle}deg);transition:transform 0.24s cubic-bezier(0.22,1,0.36,1)">
               ${drawBeadsSvg()}
             </g>
             <circle cx="150" cy="150" r="96" fill="none" stroke="rgba(201,154,50,0.22)" stroke-width="8"/>
-            <circle id="tProgArc" cx="150" cy="150" r="96" fill="none" stroke="#e6be58" stroke-width="8" stroke-linecap="round"
+            <circle id="tProgArc" cx="150" cy="150" r="96" fill="none" stroke="${th.arc}" stroke-width="8" stroke-linecap="round"
               stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOff.toFixed(1)}" transform="rotate(-90 150 150)" style="transition:stroke-dashoffset 0.2s ease"/>
           </svg>
-          <button class="medallion-tap" id="tTap" type="button" aria-label="اضغط للتسبيح">
-            <strong class="en-num" id="tShown">${shownCount}</strong>
-            <span id="tSubLbl">${target > 0 ? `من ${target}` : `المجموع ${total}`}</span>
+          <button class="medallion-tap" id="tTap" type="button" aria-label="اضغط للتسبيح"
+            style="border-color:${th.arc};background:radial-gradient(circle at 32% 28%, ${th.m1}, ${th.m2} 68%, ${th.m3})">
+            <strong class="en-num" id="tShown" style="color:${th.txt}">${shownCount}</strong>
+            <span id="tSubLbl" style="color:${th.txt}">${target > 0 ? `من ${target}` : `المجموع ${total}`}</span>
           </button>
         </div>
 
@@ -1832,9 +1927,9 @@
         <div class="section-title" style="margin-top:16px"><h2>الإنجازات</h2></div>
         <div class="medals-v12">
           ${[
-            { goal: 1000, title: '1000 برونزي', sub: 'تسبيح 1,000 مرة · جائزة برونزية', cls: 'bronze', tier: 'bronze' },
-            { goal: 5000, title: '5000 زمردي', sub: 'تسبيح 5,000 مرة · جائزة زمردية', cls: 'emerald', tier: 'emerald' },
-            { goal: 10000, title: '10000 ذهبي', sub: 'تسبيح 10,000 مرة · جائزة ذهبية', cls: 'gold', tier: 'gold' }
+            { goal: 1000, title: '1000 برونزي', sub: 'تسبيح 1,000 مرة · جائزة برونزية', cls: 'bronze' },
+            { goal: 5000, title: '5000 زمردي', sub: 'تسبيح 5,000 مرة · جائزة زمردية', cls: 'emerald' },
+            { goal: 10000, title: '10000 ذهبي', sub: 'تسبيح 10,000 مرة · جائزة ذهبية', cls: 'gold' }
           ].map((m) => `
             <div class="medal-row ${m.cls}${total >= m.goal ? ' done' : ''}">
               <span class="medal-disc"></span>
@@ -1862,6 +1957,12 @@
       updateUI();
       if (target > 0 && session % target === 0) toast(`ما شاء الله! أتممت ${target} تسبيحة`);
     };
+    $('#tThemeNext').onclick = () => {
+      themeIdx = (themeIdx + 1) % TASBIH_THEMES.length;
+      store.set('tTheme', themeIdx);
+      renderTasbih();
+      toast(`سبحة: ${TASBIH_THEMES[themeIdx].name}`);
+    };
     $('#tReset').onclick = () => { session = 0; angle = 0; store.set('tSession', 0); updateUI(); toast('تم تصفير الجلسة'); };
     $('#tSoundBtn').onclick = () => { soundOn = !soundOn; store.set('tSound', soundOn); $('#tSoundBtn').textContent = soundOn ? '🔊' : '🔇'; };
     $('#tVibBtn').onclick = () => { vibOn = !vibOn; store.set('tVib', vibOn); $('#tVibBtn').textContent = vibOn ? '📳' : '📴'; toast(vibOn ? 'اهتزاز خفيف مفعّل' : 'تم إيقاف الاهتزاز'); };
@@ -1879,41 +1980,66 @@
 
   /* ================= Smart Khatmah (Clear & English Digits) ================= */
   function renderKhatmah() {
-    const TOTAL = 604;
-    const plan = store.get('khatmah', { days: 30, doneDays: 0 });
-    const perDay = Math.ceil(TOTAL / plan.days);
+    const plan = store.get('khatmah', { days: 30, doneDays: 0, label: '30 يوماً' });
+    const perDay = Math.ceil(604 / plan.days);
+    const start = Math.min(604, plan.doneDays * perDay + 1);
+    const end = Math.min(604, (plan.doneDays + 1) * perDay);
     const pct = Math.min(100, Math.round((plan.doneDays / plan.days) * 100));
-    const startPage = Math.min(TOTAL, plan.doneDays * perDay + 1);
-    const endPage = Math.min(TOTAL, (plan.doneDays + 1) * perDay);
-    const remainDays = Math.max(0, plan.days - plan.doneDays);
+    const timePresets = [
+      { days: 302, label: '10 دقائق / يوم', sub: '2 صفحة يومياً' },
+      { days: 202, label: '15 دقيقة / يوم', sub: '3 صفحات يومياً' },
+      { days: 151, label: '20 دقيقة / يوم', sub: '4 صفحات يومياً' },
+      { days: 101, label: '30 دقيقة / يوم', sub: '6 صفحات يومياً' },
+      { days: 51, label: 'ساعة / يوم', sub: '12 صفحة يومياً' }
+    ];
+    const dayPresets = [15, 30, 60];
 
     app.innerHTML = `
-      <section class="view" aria-label="الختمة الذكية">
-        <div class="section-title"><h2>الختمة الذكية</h2><span class="en-num">يوم ${plan.doneDays} / ${plan.days}</span></div>
+      <section class="view" aria-label="الختمة والورد اليومي">
+        <div class="subpage-head">
+          <a class="m-top-btn" href="#/" aria-label="الرئيسية">${ic('right')}</a>
+          <h2>الختمة والورد اليومي</h2>
+          <span></span>
+        </div>
+
         <div class="card khatmah-ring-wrap">
           <div class="khatmah-ring" style="--pct:${pct}">
             <div class="khatmah-ring-in"><strong>${pct}%</strong><span>مكتمل</span></div>
           </div>
-          <p class="tafsir">تقرأ يومياً <strong>${perDay}</strong> صفحة لتختم المصحف كامل (<strong>604</strong> صفحة) في <strong>${plan.days}</strong> يوم.</p>
-          <p class="ref">ورد اليوم: من صفحة <strong class="en-num">${startPage}</strong> إلى صفحة <strong class="en-num">${endPage}</strong> · المتبقي <strong class="en-num">${remainDays}</strong> يوم</p>
-          <div class="btn-grid-2" style="width:100%">
-            <button class="btn gold" type="button" id="kDone">${plan.doneDays >= plan.days ? 'أتممت الختمة ✓' : 'تمت قراءة الورد ✓'}</button>
-            <button class="btn ghost" type="button" id="kReset">ختمة جديدة</button>
+          <p class="k-explain">تقرأ يومياً <strong>${perDay}</strong> صفحة لتختم <strong>604</strong> صفحة في <strong>${plan.days}</strong> يوم</p>
+          <p class="k-range">ورد اليوم: من صفحة <strong>${start}</strong> إلى صفحة <strong>${end}</strong></p>
+          <div class="btn-grid-2">
+            <button class="btn gold" id="kDone" type="button">تمت قراءة ورد اليوم ✓</button>
+            <a class="btn ghost" href="#/quran/${approxSurahFromPage(start)}">${ic('book')} ابدأ القراءة</a>
           </div>
+          <button class="btn ghost sm" id="kReset" type="button" style="margin-top:8px;width:100%">بدء ختمة جديدة</button>
         </div>
+
         <div class="card">
-          <div class="tafsir-label" style="margin-bottom:8px">اختر مدة الختمة</div>
-          <div class="chips" id="kDays">
-            ${[15, 30, 60].map((d) => `<button class="chip" type="button" data-days="${d}" aria-pressed="${plan.days === d}">${d} يوم (${Math.ceil(TOTAL / d)} صفحة/يوم)</button>`).join('')}
+          <h3 style="margin:0 0 8px;font-size:15px">اختر حسب وقتك المتاح يومياً</h3>
+          <p style="margin:0 0 10px;font-size:12px;opacity:.76">مُقدّر على متوسط قراءة صفحة واحدة كل 5 دقائق بهدوء وتدبّر</p>
+          <div class="time-preset-grid">
+            ${timePresets.map((p) => `
+              <button class="tp-chip${plan.days === p.days ? ' on' : ''}" type="button" data-days="${p.days}" data-lbl="${p.label}">
+                <strong>${p.label}</strong>
+                <small>${p.sub} · ${p.days} يوم</small>
+              </button>`).join('')}
+          </div>
+          <h3 style="margin:14px 0 8px;font-size:14px">أو اختر مدة الختمة بالأيام</h3>
+          <div class="chips">
+            ${dayPresets.map((d) => `<button class="chip" type="button" data-days="${d}" data-lbl="${d} يوم" aria-pressed="${plan.days === d}">${d} يوم</button>`).join('')}
           </div>
         </div>
       </section>`;
 
     $('#kDone').onclick = () => { if (plan.doneDays >= plan.days) return; plan.doneDays += 1; store.set('khatmah', plan); toast('تقبل الله منك!'); renderKhatmah(); };
-    $('#kReset').onclick = () => { store.set('khatmah', { days: plan.days, doneDays: 0 }); toast('بدأت ختمة جديدة'); renderKhatmah(); };
-    $('#kDays').querySelectorAll('[data-days]').forEach((b) => b.addEventListener('click', () => {
-      store.set('khatmah', { days: Number(b.dataset.days), doneDays: 0 }); renderKhatmah();
-    }));
+    $('#kReset').onclick = () => { store.set('khatmah', { days: plan.days, doneDays: 0, label: plan.label }); toast('بدأت ختمة جديدة'); renderKhatmah(); };
+    app.querySelectorAll('[data-days]').forEach((b) => b.onclick = () => {
+      const d = Number(b.dataset.days);
+      store.set('khatmah', { days: d, doneDays: 0, label: b.dataset.lbl || `${d} يوم` });
+      toast(`تم ضبط الورد: ${Math.ceil(604 / d)} صفحة يومياً`);
+      renderKhatmah();
+    });
   }
 
   /* ================= Clean Gift Tab (14417.jpg) ================= */
